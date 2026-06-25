@@ -1,898 +1,1146 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NutriCare AI — Clinical & Lifestyle Nutrition Platform</title>
-  <style>
-    :root {
-      --green: #16a34a;
-      --green-light: #22c55e;
-      --green-dark: #14532d;
-      --teal: #0d9488;
-      --teal-light: #14b8a6;
-      --blue: #0ea5e9;
-      --amber: #f59e0b;
-      --red: #ef4444;
-      --bg: #f8fafc;
-      --card: #ffffff;
-      --text: #0f172a;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --radius: 16px;
-      --shadow: 0 4px 24px rgba(0,0,0,0.07);
-      --shadow-lg: 0 12px 48px rgba(0,0,0,0.12);
-    }
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
-    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NutriCare AI — Health Risk Prediction</title>
+<style>
+/* ─── DESIGN TOKENS ─────────────────────────────────────────── */
+:root {
+  --primary:      #0d9488;
+  --primary-dark: #0f766e;
+  --primary-light:#ccfbf1;
+  --accent:       #6366f1;
+  --green:        #16a34a;
+  --amber:        #d97706;
+  --red:          #dc2626;
+  --bg:           #f0fdf9;
+  --surface:      #ffffff;
+  --surface-2:    #f8fafc;
+  --border:       #e2e8f0;
+  --text:         #0f172a;
+  --muted:        #64748b;
+  --radius-sm:    8px;
+  --radius:       14px;
+  --radius-lg:    20px;
+  --shadow-sm:    0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.05);
+  --shadow:       0 4px 16px rgba(0,0,0,.08);
+  --shadow-lg:    0 12px 40px rgba(0,0,0,.12);
+  --transition:   .22s ease;
+}
 
-    /* ── NAV ── */
-    nav {
-      position: sticky; top: 0; z-index: 100;
-      background: rgba(255,255,255,0.92);
-      backdrop-filter: blur(16px);
-      border-bottom: 1px solid var(--border);
-      padding: 0 2rem;
-      display: flex; align-items: center; justify-content: space-between;
-      height: 64px;
-    }
-    .nav-logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.1rem; color: var(--green-dark); text-decoration: none; }
-    .nav-logo svg { width: 32px; height: 32px; }
-    .nav-links { display: flex; gap: 2rem; list-style: none; }
-    .nav-links a { color: var(--muted); text-decoration: none; font-size: 0.9rem; font-weight: 500; transition: color .2s; }
-    .nav-links a:hover { color: var(--green); }
-    .nav-cta { background: var(--green); color: #fff; padding: 8px 20px; border-radius: 8px; font-size: 0.88rem; font-weight: 600; text-decoration: none; transition: background .2s; }
-    .nav-cta:hover { background: var(--green-dark); }
-    @media (max-width: 768px) { .nav-links { display: none; } }
+/* ─── RESET & BASE ──────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  min-height: 100vh;
+}
+h1,h2,h3,h4 { line-height: 1.25; font-weight: 700; }
+label { font-weight: 600; font-size: .85rem; color: var(--text); }
+input, select {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: .9rem;
+  color: var(--text);
+  background: var(--surface);
+  transition: border-color var(--transition), box-shadow var(--transition);
+  appearance: none;
+  -webkit-appearance: none;
+  outline: none;
+}
+input:focus, select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(13,148,136,.15);
+}
+input.error, select.error { border-color: var(--red); box-shadow: 0 0 0 3px rgba(220,38,38,.12); }
 
-    /* ── HERO ── */
-    .hero {
-      background: linear-gradient(135deg, #052e16 0%, #14532d 40%, #166534 70%, #15803d 100%);
-      color: #fff;
-      padding: 100px 2rem 80px;
-      text-align: center;
-      position: relative;
-      overflow: hidden;
-    }
-    .hero::before {
-      content: '';
-      position: absolute; inset: 0;
-      background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%2322c55e' fill-opacity='0.06'%3E%3Ccircle cx='30' cy='30' r='20'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
-      pointer-events: none;
-    }
-    .hero-badge { display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); border-radius: 100px; padding: 6px 16px; font-size: 0.82rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 1.5rem; }
-    .hero-badge span { width: 8px; height: 8px; background: var(--green-light); border-radius: 50%; display: inline-block; animation: pulse 2s infinite; }
-    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.6;transform:scale(1.3)} }
-    .hero h1 { font-size: clamp(2.5rem, 5vw, 4rem); font-weight: 800; line-height: 1.1; margin-bottom: 1rem; }
-    .hero h1 em { font-style: normal; color: #86efac; }
-    .hero-sub { font-size: 1.15rem; color: #bbf7d0; max-width: 700px; margin: 0 auto 2rem; line-height: 1.7; }
-    .hero-arabic { font-size: 1.1rem; color: #4ade80; font-weight: 600; margin-bottom: 2.5rem; direction: rtl; }
-    .hero-tags { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 3rem; }
-    .hero-tag { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18); border-radius: 100px; padding: 6px 16px; font-size: 0.85rem; }
-    .hero-btns { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
-    .btn-primary { background: #fff; color: var(--green-dark); padding: 14px 32px; border-radius: 10px; font-weight: 700; text-decoration: none; font-size: 1rem; transition: transform .2s, box-shadow .2s; }
-    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
-    .btn-outline { border: 2px solid rgba(255,255,255,0.4); color: #fff; padding: 14px 32px; border-radius: 10px; font-weight: 600; text-decoration: none; font-size: 1rem; transition: background .2s; }
-    .btn-outline:hover { background: rgba(255,255,255,0.1); }
+/* ─── HEADER ────────────────────────────────────────────────── */
+header {
+  background: linear-gradient(135deg, #042f2e 0%, #134e4a 60%, #0d9488 100%);
+  color: #fff;
+  padding: 0 1.5rem;
+}
+.header-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 0;
+  gap: 1rem;
+}
+.logo { display: flex; align-items: center; gap: 10px; }
+.logo-icon {
+  width: 40px; height: 40px;
+  background: rgba(255,255,255,.15);
+  border: 1.5px solid rgba(255,255,255,.3);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.3rem;
+}
+.logo-text { font-size: 1.3rem; font-weight: 800; letter-spacing: -.02em; }
+.logo-text span { color: #5eead4; }
+.header-sub {
+  font-size: .8rem;
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 100px;
+  padding: 5px 14px;
+  color: #99f6e4;
+  white-space: nowrap;
+}
+@media(max-width:540px){ .header-sub { display:none; } }
 
-    /* ── STATS BAR ── */
-    .stats-bar {
-      background: #fff;
-      border-bottom: 1px solid var(--border);
-      padding: 2rem;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-      gap: 1.5rem;
-      text-align: center;
-    }
-    .stat-item .stat-num { font-size: 2rem; font-weight: 800; color: var(--green); }
-    .stat-item .stat-lbl { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+/* ─── HERO STRIP ─────────────────────────────────────────────── */
+.hero {
+  background: linear-gradient(135deg, #042f2e 0%, #134e4a 60%, #0d9488 100%);
+  color: #fff;
+  text-align: center;
+  padding: 2.5rem 1.5rem 3.5rem;
+}
+.hero h1 { font-size: clamp(1.6rem,4vw,2.4rem); margin-bottom: .6rem; }
+.hero h1 em { font-style: normal; color: #5eead4; }
+.hero p { font-size: 1rem; color: #99f6e4; max-width: 520px; margin: 0 auto; }
 
-    /* ── SECTIONS ── */
-    section { padding: 80px 2rem; max-width: 1200px; margin: 0 auto; }
-    .section-label { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--green); margin-bottom: .5rem; }
-    h2 { font-size: clamp(1.8rem, 3vw, 2.5rem); font-weight: 800; color: var(--text); line-height: 1.2; margin-bottom: 1rem; }
-    .section-intro { font-size: 1.05rem; color: var(--muted); max-width: 720px; line-height: 1.8; margin-bottom: 3rem; }
+/* ─── MAIN LAYOUT ───────────────────────────────────────────── */
+.wrapper {
+  max-width: 1100px;
+  margin: -2rem auto 2rem;
+  padding: 0 1.25rem 3rem;
+  display: grid;
+  grid-template-columns: 1fr 420px;
+  gap: 1.5rem;
+  align-items: start;
+}
+@media(max-width:900px){ .wrapper { grid-template-columns: 1fr; } }
 
-    /* ── CARDS ── */
-    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; }
-    .card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 1.75rem;
-      box-shadow: var(--shadow); transition: transform .2s, box-shadow .2s;
-    }
-    .card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
-    .card-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; margin-bottom: 1rem; font-size: 1.5rem; }
-    .card h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: .5rem; }
-    .card p { font-size: 0.9rem; color: var(--muted); line-height: 1.7; }
+/* ─── CARDS ─────────────────────────────────────────────────── */
+.card {
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.card-header {
+  padding: 1.1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  background: var(--surface-2);
+}
+.card-header-icon {
+  width: 34px; height: 34px;
+  background: var(--primary-light);
+  border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.1rem;
+}
+.card-header h2 { font-size: 1rem; font-weight: 700; }
+.card-header p  { font-size: .78rem; color: var(--muted); margin-top: 1px; }
+.card-body { padding: 1.5rem; }
 
-    /* ── FEATURE GRID ── */
-    .feature-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: center; }
-    @media (max-width: 768px) { .feature-grid { grid-template-columns: 1fr; } }
-    .feature-list { list-style: none; }
-    .feature-list li { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 1.2rem; }
-    .feature-list li .check { width: 22px; height: 22px; background: #dcfce7; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px; color: var(--green); font-size: 0.75rem; font-weight: 700; }
-    .feature-list li .text strong { display: block; font-size: 0.95rem; margin-bottom: 2px; }
-    .feature-list li .text span { font-size: 0.85rem; color: var(--muted); }
+/* ─── FORM GRID ─────────────────────────────────────────────── */
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .9rem 1rem;
+}
+@media(max-width:560px){ .form-grid { grid-template-columns: 1fr; } }
+.form-group { display: flex; flex-direction: column; gap: 5px; }
+.form-group label { display: flex; align-items: center; gap: 5px; }
+.form-group label .tip {
+  font-size: .72rem;
+  color: var(--muted);
+  font-weight: 400;
+  margin-left: auto;
+}
+.error-msg {
+  font-size: .75rem;
+  color: var(--red);
+  display: none;
+  margin-top: 2px;
+}
+.error-msg.show { display: block; }
 
-    /* ── DISEASE MODULES ── */
-    .disease-tabs { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 2rem; }
-    .tab-btn { padding: 8px 18px; border-radius: 8px; border: 1.5px solid var(--border); background: #fff; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all .2s; color: var(--muted); }
-    .tab-btn.active, .tab-btn:hover { background: var(--green); color: #fff; border-color: var(--green); }
-    .tab-panel { display: none; }
-    .tab-panel.active { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; }
-    @media (max-width: 768px) { .tab-panel.active { grid-template-columns: 1fr; } }
-    .diet-box { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; }
-    .diet-box h4 { font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-bottom: .75rem; }
-    .diet-box.targets h4 { color: var(--blue); }
-    .diet-box.approved h4 { color: var(--green); }
-    .diet-box.avoid h4 { color: var(--red); }
-    .diet-box ul { list-style: none; }
-    .diet-box ul li { font-size: 0.88rem; color: var(--muted); padding: 4px 0; border-bottom: 1px solid #f1f5f9; display: flex; align-items: center; gap: 8px; }
-    .diet-box ul li:last-child { border: none; }
-    .diet-box ul li::before { font-size: 0.75rem; }
-    .diet-box.targets ul li::before { content: '◎'; color: var(--blue); }
-    .diet-box.approved ul li::before { content: '✓'; color: var(--green); }
-    .diet-box.avoid ul li::before { content: '✗'; color: var(--red); }
+/* ─── SUBMIT BUTTON ─────────────────────────────────────────── */
+.btn-predict {
+  margin-top: 1.2rem;
+  width: 100%;
+  padding: 14px;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: .02em;
+  transition: transform var(--transition), box-shadow var(--transition), opacity var(--transition);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  position: relative;
+  overflow: hidden;
+}
+.btn-predict:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(13,148,136,.4); }
+.btn-predict:active { transform: translateY(0); }
+.btn-predict .spinner {
+  width: 18px; height: 18px;
+  border: 2.5px solid rgba(255,255,255,.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+  display: none;
+}
+.btn-predict.loading .spinner { display: block; }
+.btn-predict.loading .btn-text { opacity: .7; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
-    /* ── ROADMAP ── */
-    .roadmap { position: relative; }
-    .roadmap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
-    .roadmap-card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; position: relative; }
-    .roadmap-card .session-num { position: absolute; top: -14px; left: 20px; background: var(--green); color: #fff; font-size: 0.75rem; font-weight: 700; padding: 3px 12px; border-radius: 100px; }
-    .roadmap-card h4 { font-size: 0.95rem; font-weight: 700; margin: .5rem 0 .4rem; }
-    .roadmap-card p { font-size: 0.82rem; color: var(--muted); line-height: 1.6; }
+/* ─── RESULTS PANEL ─────────────────────────────────────────── */
+.results-panel {
+  display: none;
+  animation: fadeSlide .4s ease forwards;
+}
+.results-panel.show { display: block; }
+@keyframes fadeSlide {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
 
-    /* ── SAFETY ── */
-    .risk-table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
-    .risk-table th { background: #f1f5f9; padding: 12px 16px; text-align: left; font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-    .risk-table td { padding: 14px 16px; font-size: 0.88rem; border-top: 1px solid var(--border); vertical-align: top; line-height: 1.6; }
-    .risk-table tr:hover td { background: #f8fafc; }
-    .risk-badge { display: inline-block; padding: 3px 10px; border-radius: 100px; font-size: 0.75rem; font-weight: 700; }
-    .risk-badge.high { background: #fee2e2; color: #b91c1c; }
-    .risk-badge.medium { background: #fef3c7; color: #92400e; }
+/* Score ring */
+.score-ring-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1.5rem 1rem 1rem;
+}
+.ring-container { position: relative; width: 160px; height: 160px; }
+.ring-svg { transform: rotate(-90deg); }
+.ring-bg   { fill: none; stroke: #f1f5f9; stroke-width: 14; }
+.ring-fill { fill: none; stroke-width: 14; stroke-linecap: round; transition: stroke-dashoffset 1.2s cubic-bezier(.3,1,.4,1), stroke .6s ease; }
+.ring-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.ring-score  { font-size: 2.2rem; font-weight: 800; line-height: 1; }
+.ring-of100  { font-size: .72rem; color: var(--muted); }
+.risk-badge  {
+  margin-top: .75rem;
+  padding: 5px 18px;
+  border-radius: 100px;
+  font-size: .85rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.risk-badge.low    { background: #dcfce7; color: #14532d; }
+.risk-badge.medium { background: #fef3c7; color: #78350f; }
+.risk-badge.high   { background: #fee2e2; color: #7f1d1d; }
 
-    /* ── GOVERNANCE ── */
-    .pillars { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
-    .pillar { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; text-align: center; }
-    .pillar .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; }
-    .pillar .status-dot.green { background: var(--green); }
-    .pillar .status-dot.amber { background: var(--amber); }
-    .pillar .status-dot.red { background: var(--red); }
-    .pillar h4 { font-size: 1rem; font-weight: 700; margin-bottom: .5rem; }
-    .pillar p { font-size: 0.82rem; color: var(--muted); line-height: 1.6; }
-    .pillar .status-label { font-size: 0.78rem; font-weight: 700; margin-top: .75rem; display: flex; align-items: center; justify-content: center; }
-    .status-label.green { color: var(--green); }
-    .status-label.amber { color: #d97706; }
-    .status-label.red { color: var(--red); }
+/* Factor bars */
+.factor-list { display: flex; flex-direction: column; gap: .7rem; padding: 0 1.5rem 1.5rem; }
+.factor-row  { display: flex; flex-direction: column; gap: 4px; }
+.factor-meta { display: flex; justify-content: space-between; align-items: center; }
+.factor-name { font-size: .82rem; font-weight: 600; }
+.factor-val  { font-size: .78rem; color: var(--muted); }
+.factor-bar-bg { background: #f1f5f9; border-radius: 100px; height: 7px; overflow: hidden; }
+.factor-bar-fill {
+  height: 100%;
+  border-radius: 100px;
+  transition: width 1s cubic-bezier(.3,1,.4,1);
+}
 
-    /* ── VALUE PROP ── */
-    .value-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
-    @media (max-width: 768px) { .value-grid { grid-template-columns: 1fr; } }
-    .value-card { background: linear-gradient(135deg, #f0fdf4, #dcfce7); border: 1px solid #86efac; border-radius: 14px; padding: 1.75rem; }
-    .value-card h4 { font-size: 1.05rem; font-weight: 700; color: var(--green-dark); margin-bottom: .5rem; }
-    .value-card p { font-size: 0.9rem; color: #166534; line-height: 1.7; }
+/* Recommendations */
+.recs-list { list-style: none; display: flex; flex-direction: column; gap: .6rem; }
+.recs-list li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: .75rem 1rem;
+  font-size: .88rem;
+  line-height: 1.6;
+}
+.recs-list li .rec-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 1px; }
 
-    /* ── PROMPT SECTION ── */
-    .prompt-cards { display: grid; gap: 1.5rem; }
-    .prompt-card { background: #0f172a; border-radius: 14px; padding: 1.75rem; color: #e2e8f0; }
-    .prompt-card .prompt-label { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: #4ade80; margin-bottom: .75rem; }
-    .prompt-card h4 { font-size: 1rem; font-weight: 700; color: #fff; margin-bottom: .75rem; }
-    .prompt-card pre { font-family: 'Courier New', monospace; font-size: 0.82rem; color: #94a3b8; line-height: 1.8; white-space: pre-wrap; border-left: 3px solid #16a34a; padding-left: 1rem; }
+/* ─── CHART SECTION ─────────────────────────────────────────── */
+.chart-section { grid-column: 1 / -1; }
+.charts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+@media(max-width:640px){ .charts-grid { grid-template-columns: 1fr; } }
+.chart-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  text-align: center;
+}
+.chart-box h4 { font-size: .85rem; color: var(--muted); margin-bottom: .75rem; font-weight: 600; }
+canvas { display: block; margin: 0 auto; max-width: 100%; }
 
-    /* ── REFERENCES ── */
-    .ref-list { list-style: none; counter-reset: ref; }
-    .ref-list li { counter-increment: ref; padding: 1rem 1rem 1rem 3.5rem; position: relative; border-bottom: 1px solid var(--border); font-size: 0.9rem; color: var(--muted); line-height: 1.7; }
-    .ref-list li::before { content: counter(ref); position: absolute; left: 1rem; top: 1rem; background: var(--green); color: #fff; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700; }
+/* ─── DISCLAIMER ─────────────────────────────────────────────── */
+.disclaimer {
+  grid-column: 1 / -1;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+  display: flex;
+  gap: .75rem;
+  align-items: flex-start;
+  font-size: .82rem;
+  color: #78350f;
+  line-height: 1.6;
+}
+.disclaimer .disc-icon { font-size: 1.2rem; flex-shrink: 0; }
 
-    /* ── FOOTER ── */
-    footer { background: #0f172a; color: #94a3b8; text-align: center; padding: 3rem 2rem; font-size: 0.88rem; }
-    footer strong { color: #fff; }
-    footer .footer-meta { margin-top: .5rem; font-size: 0.8rem; opacity: 0.6; }
+/* ─── STEP INDICATOR (mobile UX) ────────────────────────────── */
+.section-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--primary-light);
+  color: var(--primary-dark);
+  border-radius: 100px;
+  padding: 3px 12px;
+  font-size: .72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  margin-bottom: .6rem;
+}
 
-    /* ── DIVIDERS ── */
-    .section-divider { border: none; border-top: 1px solid var(--border); margin: 0; }
+/* ─── PLACEHOLDER when no results ───────────────────────────── */
+.empty-state {
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  color: var(--muted);
+}
+.empty-state .empty-icon { font-size: 3rem; margin-bottom: .75rem; opacity: .45; }
+.empty-state p { font-size: .88rem; line-height: 1.7; }
 
-    /* ── HIGHLIGHT BOX ── */
-    .highlight { background: linear-gradient(135deg, #052e16, #14532d); color: #fff; border-radius: 20px; padding: 3rem; margin: 0 auto; max-width: 900px; text-align: center; }
-    .highlight h3 { font-size: 1.5rem; font-weight: 800; margin-bottom: 1rem; color: #86efac; }
-    .highlight p { font-size: 1rem; line-height: 1.8; color: #bbf7d0; }
+/* ─── TOOLTIP helper ─────────────────────────────────────────── */
+[title] { cursor: help; }
 
-    /* ── TIER TABLE ── */
-    .tier-table { width: 100%; border-collapse: collapse; border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
-    .tier-table th { background: #f1f5f9; padding: 12px 16px; text-align: left; font-size: 0.82rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-    .tier-table td { padding: 13px 16px; font-size: 0.88rem; border-top: 1px solid var(--border); vertical-align: top; line-height: 1.6; }
-    .tier-table tr:nth-child(even) td { background: #f8fafc; }
-    .tier-badge { display: inline-block; padding: 2px 10px; border-radius: 100px; font-size: 0.75rem; font-weight: 700; background: #dbeafe; color: #1e40af; }
-
-    /* Scroll reveal fade */
-    .fade-in { opacity: 0; transform: translateY(24px); transition: opacity .6s ease, transform .6s ease; }
-    .fade-in.visible { opacity: 1; transform: none; }
-  </style>
+/* ─── ANIMATIONS ─────────────────────────────────────────────── */
+@keyframes pulse-dot { 0%,100%{transform:scale(1)} 50%{transform:scale(1.4)} }
+</style>
 </head>
 <body>
 
-<!-- NAV -->
-<nav>
-  <a class="nav-logo" href="#">
-    <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <circle cx="16" cy="16" r="16" fill="#16a34a"/>
-      <path d="M10 18c0-4 2-7 6-8 4 1 6 4 6 8" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
-      <circle cx="16" cy="22" r="3" fill="#86efac"/>
-      <path d="M16 10v4M13 11l1.5 2M19 11l-1.5 2" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
-    </svg>
-    NutriCare AI
-  </a>
-  <ul class="nav-links">
-    <li><a href="#vision">Vision</a></li>
-    <li><a href="#capabilities">Capabilities</a></li>
-    <li><a href="#disease-modules">Disease Modules</a></li>
-    <li><a href="#roadmap">Roadmap</a></li>
-    <li><a href="#safety">Safety</a></li>
-    <li><a href="#governance">Governance</a></li>
-    <li><a href="#business">Business</a></li>
-  </ul>
-  <a class="nav-cta" href="#capabilities">Explore Platform</a>
-</nav>
+<!-- ════════════════ HEADER ════════════════ -->
+<header>
+  <div class="header-inner">
+    <div class="logo">
+      <div class="logo-icon">🥗</div>
+      <div class="logo-text">Nutri<span>Care</span> AI</div>
+    </div>
+    <div class="header-sub">🔒 Educational Use Only — Not a Medical Diagnosis</div>
+  </div>
+</header>
 
-<!-- HERO -->
+<!-- ════════════════ HERO ════════════════ -->
 <div class="hero">
-  <div class="hero-badge"><span></span> AI-Powered Clinical Nutrition Platform</div>
-  <h1>Where Clinical Intelligence<br>Meets <em>Personalised Nutrition</em></h1>
-  <p class="hero-sub">
-    NutriCare AI turns every patient's labs, body measurements and wearable data
-    into a safe, guideline-based, culturally-tailored nutrition plan — and watches
-    over it between visits, with the dietitian always in the loop.
-  </p>
-  <p class="hero-arabic">غذائي — نظام التغذية السريرية الذكي</p>
-  <div class="hero-tags">
-    <span class="hero-tag">All Ages</span>
-    <span class="hero-tag">Healthy &amp; Disease Tracks</span>
-    <span class="hero-tag">Wearable-Connected</span>
-    <span class="hero-tag">Clinician-Supervised</span>
-    <span class="hero-tag">Saudi Vision 2030</span>
-    <span class="hero-tag">SFDA Compliant</span>
-  </div>
-  <div class="hero-btns">
-    <a class="btn-primary" href="#vision">Explore the Platform</a>
-    <a class="btn-outline" href="#disease-modules">Disease Modules</a>
-  </div>
+  <h1>Predictive Nutrition &amp; <em>Health Risk Insights</em></h1>
+  <p>Enter your health data below to receive an AI-powered risk assessment and personalised nutrition recommendations.</p>
 </div>
 
-<!-- STATS BAR -->
-<div class="stats-bar fade-in">
-  <div class="stat-item"><div class="stat-num">6+</div><div class="stat-lbl">Life-Stage Modules</div></div>
-  <div class="stat-item"><div class="stat-num">8</div><div class="stat-lbl">Disease Tracks</div></div>
-  <div class="stat-item"><div class="stat-num">5</div><div class="stat-lbl">Guideline Tiers</div></div>
-  <div class="stat-item"><div class="stat-num">24/7</div><div class="stat-lbl">Continuous Monitoring</div></div>
-  <div class="stat-item"><div class="stat-num">100%</div><div class="stat-lbl">Clinician-in-the-Loop</div></div>
-</div>
+<!-- ════════════════ MAIN WRAPPER ════════════════ -->
+<div class="wrapper">
 
-<!-- VISION -->
-<section id="vision">
-  <div class="fade-in">
-    <p class="section-label">Executive Summary</p>
-    <h2>Solving the Clinical Nutrition Gap</h2>
-    <p class="section-intro">
-      Clinical nutrition is one of the highest-leverage, lowest-automated processes in the hospital.
-      A small dietetics team cannot deliver precise, individualised Medical Nutrition Therapy (MNT)
-      to every patient across every age band and disease state. For high-risk diets — renal, hepatic,
-      and inborn errors of metabolism — this manual model carries real safety risk.
-    </p>
-  </div>
-  <div class="cards fade-in">
+  <!-- ── LEFT: INPUT FORM ── -->
+  <div>
     <div class="card">
-      <div class="card-icon" style="background:#dcfce7">🏥</div>
-      <h3>The Problem</h3>
-      <p>Nutrient targets calculated by hand, plans rarely tailored to Saudi food culture, and adherence goes unmonitored between visits.</p>
+      <div class="card-header">
+        <div class="card-header-icon">📋</div>
+        <div>
+          <h2>Health Profile</h2>
+          <p>Fill in all fields for the most accurate prediction</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <form id="healthForm" novalidate>
+
+          <!-- Section: Personal -->
+          <div class="section-pill">👤 Personal</div>
+          <div class="form-grid">
+
+            <div class="form-group">
+              <label for="age">Age <span class="tip">years</span></label>
+              <input type="number" id="age" min="1" max="120" placeholder="e.g. 35" />
+              <span class="error-msg" id="age-err">Enter a valid age (1–120)</span>
+            </div>
+
+            <div class="form-group">
+              <label for="gender">Gender</label>
+              <select id="gender">
+                <option value="">Select…</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+                <option value="other">Other / Prefer not to say</option>
+              </select>
+              <span class="error-msg" id="gender-err">Please select a gender</span>
+            </div>
+
+            <div class="form-group">
+              <label for="height">Height <span class="tip">cm</span></label>
+              <input type="number" id="height" min="50" max="250" placeholder="e.g. 170" />
+              <span class="error-msg" id="height-err">Enter height in cm (50–250)</span>
+            </div>
+
+            <div class="form-group">
+              <label for="weight">Weight <span class="tip">kg</span></label>
+              <input type="number" id="weight" min="10" max="500" placeholder="e.g. 75" />
+              <span class="error-msg" id="weight-err">Enter weight in kg (10–500)</span>
+            </div>
+
+          </div>
+
+          <!-- Section: Vitals -->
+          <div class="section-pill" style="margin-top:1.2rem">🩺 Vitals &amp; Biometrics</div>
+          <div class="form-grid">
+
+            <div class="form-group">
+              <label for="bmi" title="Leave blank to auto-calculate from height & weight">BMI <span class="tip">auto-calculated</span></label>
+              <input type="number" id="bmi" min="5" max="80" step="0.1" placeholder="Auto from H&W" readonly style="background:#f8fafc;cursor:default" />
+            </div>
+
+            <div class="form-group">
+              <label for="bp">Blood Pressure</label>
+              <select id="bp">
+                <option value="">Select…</option>
+                <option value="normal">Normal (&lt;120/80)</option>
+                <option value="elevated">Elevated (120–129/&lt;80)</option>
+                <option value="high1">High Stage 1 (130–139/80–89)</option>
+                <option value="high2">High Stage 2 (≥140/90)</option>
+                <option value="crisis">Hypertensive Crisis (&gt;180/120)</option>
+              </select>
+              <span class="error-msg" id="bp-err">Please select blood pressure</span>
+            </div>
+
+            <div class="form-group">
+              <label for="sugar">Fasting Blood Sugar</label>
+              <select id="sugar">
+                <option value="">Select…</option>
+                <option value="normal">Normal (&lt;100 mg/dL)</option>
+                <option value="prediabetes">Prediabetes (100–125 mg/dL)</option>
+                <option value="diabetes">Diabetes (≥126 mg/dL)</option>
+              </select>
+              <span class="error-msg" id="sugar-err">Please select blood sugar level</span>
+            </div>
+
+            <div class="form-group">
+              <label for="sleep">Sleep Hours <span class="tip">per night</span></label>
+              <select id="sleep">
+                <option value="">Select…</option>
+                <option value="very_low">Less than 5 hrs</option>
+                <option value="low">5–6 hrs</option>
+                <option value="optimal">7–9 hrs ✓</option>
+                <option value="high">More than 9 hrs</option>
+              </select>
+              <span class="error-msg" id="sleep-err">Please select sleep hours</span>
+            </div>
+
+          </div>
+
+          <!-- Section: Lifestyle -->
+          <div class="section-pill" style="margin-top:1.2rem">🏃 Lifestyle</div>
+          <div class="form-grid">
+
+            <div class="form-group">
+              <label for="activity">Activity Level</label>
+              <select id="activity">
+                <option value="">Select…</option>
+                <option value="sedentary">Sedentary (no exercise)</option>
+                <option value="light">Light (1–2 days/week)</option>
+                <option value="moderate">Moderate (3–4 days/week)</option>
+                <option value="active">Active (5–6 days/week)</option>
+                <option value="very_active">Very Active (daily intense)</option>
+              </select>
+              <span class="error-msg" id="activity-err">Please select activity level</span>
+            </div>
+
+            <div class="form-group">
+              <label for="diet">Diet Type</label>
+              <select id="diet">
+                <option value="">Select…</option>
+                <option value="balanced">Balanced / Mixed</option>
+                <option value="mediterranean">Mediterranean</option>
+                <option value="vegetarian">Vegetarian / Vegan</option>
+                <option value="high_carb">High Carb / Fast Food</option>
+                <option value="high_fat">High Fat / Processed</option>
+                <option value="keto">Ketogenic</option>
+              </select>
+              <span class="error-msg" id="diet-err">Please select diet type</span>
+            </div>
+
+            <div class="form-group">
+              <label for="water">Water Intake</label>
+              <select id="water">
+                <option value="">Select…</option>
+                <option value="low">Less than 1 L/day</option>
+                <option value="moderate">1–2 L/day</option>
+                <option value="good">2–3 L/day ✓</option>
+                <option value="high">More than 3 L/day</option>
+              </select>
+              <span class="error-msg" id="water-err">Please select water intake</span>
+            </div>
+
+            <div class="form-group">
+              <label for="stress">Stress Level</label>
+              <select id="stress">
+                <option value="">Select…</option>
+                <option value="low">Low — rarely stressed</option>
+                <option value="moderate">Moderate — occasional stress</option>
+                <option value="high">High — frequently stressed</option>
+                <option value="severe">Severe — chronic stress</option>
+              </select>
+              <span class="error-msg" id="stress-err">Please select stress level</span>
+            </div>
+
+          </div>
+
+          <!-- Section: Risk Factors -->
+          <div class="section-pill" style="margin-top:1.2rem">⚠️ Risk Factors</div>
+          <div class="form-grid">
+
+            <div class="form-group">
+              <label for="smoking">Smoking Status</label>
+              <select id="smoking">
+                <option value="">Select…</option>
+                <option value="never">Never smoked</option>
+                <option value="former">Former smoker</option>
+                <option value="occasional">Occasional smoker</option>
+                <option value="daily">Daily smoker</option>
+              </select>
+              <span class="error-msg" id="smoking-err">Please select smoking status</span>
+            </div>
+
+            <div class="form-group">
+              <label for="alcohol">Alcohol Intake</label>
+              <select id="alcohol">
+                <option value="">Select…</option>
+                <option value="none">None</option>
+                <option value="occasional">Occasional (social)</option>
+                <option value="moderate">Moderate (weekly)</option>
+                <option value="heavy">Heavy (daily / binge)</option>
+              </select>
+              <span class="error-msg" id="alcohol-err">Please select alcohol intake</span>
+            </div>
+
+            <div class="form-group" style="grid-column:1/-1">
+              <label for="family">Family History of Chronic Disease</label>
+              <select id="family">
+                <option value="">Select…</option>
+                <option value="none">None known</option>
+                <option value="diabetes">Diabetes</option>
+                <option value="heart">Heart disease / stroke</option>
+                <option value="cancer">Cancer</option>
+                <option value="multiple">Multiple conditions</option>
+              </select>
+              <span class="error-msg" id="family-err">Please select family history</span>
+            </div>
+
+          </div>
+
+          <button type="submit" class="btn-predict" id="predictBtn">
+            <div class="spinner"></div>
+            <span class="btn-text">⚡ Predict My Health Risk</span>
+          </button>
+
+        </form>
+      </div>
     </div>
+  </div>
+
+  <!-- ── RIGHT: RESULTS PANEL ── -->
+  <div>
+
+    <!-- Empty state -->
+    <div class="card" id="emptyState">
+      <div class="empty-state">
+        <div class="empty-icon">🔬</div>
+        <p>Your personalised risk score and recommendations will appear here after you complete and submit the form.</p>
+      </div>
+    </div>
+
+    <!-- Results (hidden until prediction) -->
+    <div class="card results-panel" id="resultsPanel">
+
+      <!-- Score ring -->
+      <div class="card-header">
+        <div class="card-header-icon">📊</div>
+        <div>
+          <h2>Risk Assessment</h2>
+          <p id="resultDate"></p>
+        </div>
+      </div>
+
+      <div class="score-ring-wrap">
+        <div class="ring-container">
+          <svg class="ring-svg" width="160" height="160" viewBox="0 0 160 160">
+            <circle class="ring-bg" cx="80" cy="80" r="66"/>
+            <circle class="ring-fill" id="ringFill" cx="80" cy="80" r="66"
+              stroke-dasharray="414.69"
+              stroke-dashoffset="414.69"/>
+          </svg>
+          <div class="ring-label">
+            <div class="ring-score" id="ringScore">0</div>
+            <div class="ring-of100">/ 100</div>
+          </div>
+        </div>
+        <div class="risk-badge" id="riskBadge">—</div>
+        <p style="font-size:.8rem;color:var(--muted);margin-top:.5rem;text-align:center" id="riskLine"></p>
+      </div>
+
+      <!-- Contributing factors -->
+      <div class="card-header" style="border-top:1px solid var(--border)">
+        <div class="card-header-icon">📈</div>
+        <div><h2>Contributing Factors</h2></div>
+      </div>
+      <div class="factor-list" id="factorList"></div>
+
+      <!-- Recommendations -->
+      <div class="card-header" style="border-top:1px solid var(--border)">
+        <div class="card-header-icon">💡</div>
+        <div><h2>Recommendations</h2></div>
+      </div>
+      <div class="card-body" style="padding-top:.75rem">
+        <ul class="recs-list" id="recsList"></ul>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── CHART ROW (full-width) ── -->
+  <div class="chart-section" id="chartSection" style="display:none">
     <div class="card">
-      <div class="card-icon" style="background:#dbeafe">🤖</div>
-      <h3>The Solution</h3>
-      <p>A hybrid platform combining a deterministic clinical rules engine, a Generative-AI meal-planning copilot, and predictive models — all grounded in authoritative dietary guidelines.</p>
-    </div>
-    <div class="card">
-      <div class="card-icon" style="background:#fef3c7">🎯</div>
-      <h3>Why It Matters</h3>
-      <p>NutriCare AI serves both the healthy population (preventive, age-specific nutrition) and disease patients (therapeutic diets), updating clinical status continuously.</p>
-    </div>
-  </div>
-
-  <div style="margin-top:3rem" class="fade-in">
-    <div class="highlight">
-      <h3>One-Line Value Proposition</h3>
-      <p>"NutriCare AI turns every patient's labs, body measurements and wearable data into a safe, guideline-based, culturally-tailored nutrition plan — and watches over it between visits, with the dietitian always in the loop."</p>
-    </div>
-  </div>
-</section>
-
-<hr class="section-divider"/>
-
-<!-- CAPABILITIES -->
-<section id="capabilities">
-  <div class="fade-in">
-    <p class="section-label">Core Capabilities</p>
-    <h2>Built for Every Patient, Every Condition</h2>
-    <p class="section-intro">NutriCare AI is deliberately not "one model." It layers symbolic AI (rules engine), classical ML (risk prediction), deep learning (food-image recognition, NLP), and generative AI (meal-planning copilot).</p>
-  </div>
-
-  <div class="feature-grid fade-in">
-    <div>
-      <ul class="feature-list">
-        <li>
-          <div class="check">✓</div>
-          <div class="text">
-            <strong>All Life-Stage Modules</strong>
-            <span>Infant/complementary feeding, child &amp; adolescent, adult, pregnancy &amp; lactation, geriatric modules.</span>
+      <div class="card-header">
+        <div class="card-header-icon">📉</div>
+        <div><h2>Health Factor Visualisation</h2><p>Visual breakdown of your risk contributors</p></div>
+      </div>
+      <div class="card-body">
+        <div class="charts-grid">
+          <div class="chart-box">
+            <h4>Risk Factor Radar</h4>
+            <canvas id="radarCanvas" width="260" height="260"></canvas>
           </div>
-        </li>
-        <li>
-          <div class="check">✓</div>
-          <div class="text">
-            <strong>Healthy &amp; Preventive Track</strong>
-            <span>Personalised balanced-diet plans grounded in the Saudi Healthy Plate / Healthy Food Palm and WHO guidance.</span>
-          </div>
-        </li>
-        <li>
-          <div class="check">✓</div>
-          <div class="text">
-            <strong>Disease Therapeutic Track</strong>
-            <span>Renal, hepatic, hyperlipidaemia, diabetes, hypertension, oncology/ICU, and inborn errors of metabolism (PKU, MSUD, galactosaemia, urea-cycle disorders).</span>
-          </div>
-        </li>
-        <li>
-          <div class="check">✓</div>
-          <div class="text">
-            <strong>Approved/Avoided Food Lists</strong>
-            <span>Auto-generated breakfast, lunch and dinner suggestions per condition, with portion sizing.</span>
-          </div>
-        </li>
-        <li>
-          <div class="check">✓</div>
-          <div class="text">
-            <strong>Clinical Module</strong>
-            <span>Enter body measurements and labs → the engine proposes the optimum diet-control plan and a nutrition diagnosis.</span>
-          </div>
-        </li>
-        <li>
-          <div class="check">✓</div>
-          <div class="text">
-            <strong>Continuous Monitoring</strong>
-            <span>Two-way sync with smartwatches / WHOOP and the EHR; alerts when trends drift (fluid overload, glycaemic excursions).</span>
-          </div>
-        </li>
-        <li>
-          <div class="check">✓</div>
-          <div class="text">
-            <strong>Virtual Consultation</strong>
-            <span>Scheduled video/chat consult with a human nutritionist, with an AI-drafted pre-visit summary.</span>
-          </div>
-        </li>
-        <li>
-          <div class="check">✓</div>
-          <div class="text">
-            <strong>Fulfilment Integration</strong>
-            <span>Optional integration with grocery / healthy-meal providers to deliver the recommended foods.</span>
-          </div>
-        </li>
-      </ul>
-    </div>
-    <div>
-      <div style="background:#f0fdf4;border-radius:20px;padding:2rem;border:1px solid #86efac">
-        <div style="font-weight:700;color:#14532d;margin-bottom:1rem;font-size:1.05rem">🧠 The DIKW Framework</div>
-        <div style="display:flex;flex-direction:column;gap:.75rem">
-          <div style="background:#fff;border-radius:10px;padding:1rem;border-left:4px solid #3b82f6">
-            <div style="font-size:0.75rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;letter-spacing:.05em">Data</div>
-            <div style="font-size:0.88rem;color:#475569;margin-top:3px">A potassium value (K⁺ = 5.8 mmol/L)</div>
-          </div>
-          <div style="background:#fff;border-radius:10px;padding:1rem;border-left:4px solid #8b5cf6">
-            <div style="font-size:0.75rem;font-weight:700;color:#6d28d9;text-transform:uppercase;letter-spacing:.05em">Information</div>
-            <div style="font-size:0.88rem;color:#475569;margin-top:3px">"K⁺ is high — above the safe range"</div>
-          </div>
-          <div style="background:#fff;border-radius:10px;padding:1rem;border-left:4px solid #f59e0b">
-            <div style="font-size:0.75rem;font-weight:700;color:#b45309;text-transform:uppercase;letter-spacing:.05em">Knowledge</div>
-            <div style="font-size:0.88rem;color:#475569;margin-top:3px">"KDOQI limits high-K⁺ foods for this patient"</div>
-          </div>
-          <div style="background:#fff;border-radius:10px;padding:1rem;border-left:4px solid #16a34a">
-            <div style="font-size:0.75rem;font-weight:700;color:#14532d;text-transform:uppercase;letter-spacing:.05em">Wisdom</div>
-            <div style="font-size:0.88rem;color:#475569;margin-top:3px">A safe, palatable Saudi meal plan the patient will actually follow</div>
+          <div class="chart-box">
+            <h4>Category Score Breakdown</h4>
+            <canvas id="barCanvas" width="320" height="260"></canvas>
           </div>
         </div>
       </div>
     </div>
   </div>
-</section>
 
-<hr class="section-divider"/>
-
-<!-- KNOWLEDGE TIERS -->
-<section id="knowledge-tiers" style="max-width:1200px;margin:0 auto;padding:80px 2rem">
-  <div class="fade-in">
-    <p class="section-label">Knowledge Base</p>
-    <h2>Five-Tier Guideline Architecture</h2>
-    <p class="section-intro">Every recommendation traces to a named, version-controlled source — never the open-ended "knowledge" of a language model alone.</p>
-  </div>
-  <div class="fade-in">
-    <table class="tier-table">
-      <thead>
-        <tr><th>Tier</th><th>Category</th><th>Key Sources</th><th>Role in App</th></tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td><span class="tier-badge">Tier 1</span></td>
-          <td><strong>Population &amp; Preventive</strong></td>
-          <td>Saudi Healthy Food Palm, Saudi Healthy Plate (SFDA), WHO guidance, Dietary Guidelines for Americans (USDA/HHS)</td>
-          <td>Healthy track foundation, Saudi cultural grounding, portion-size logic</td>
-        </tr>
-        <tr>
-          <td><span class="tier-badge">Tier 2</span></td>
-          <td><strong>Disease-Specific Clinical</strong></td>
-          <td>KDOQI 2020, ESPEN/EASL, ACC/AHA Cholesterol 2018, ADA Standards, DASH, GMDI/SERN IEM guidelines</td>
-          <td>Therapeutic diet rules, approved/avoided food generation, clinical thresholds</td>
-        </tr>
-        <tr>
-          <td><span class="tier-badge">Tier 3</span></td>
-          <td><strong>Screening Instruments</strong></td>
-          <td>GLIM, NRS-2002, MUST, MNA, SGA, STAMP/STRONGkids, ADIME</td>
-          <td>Auditable deterministic calculators — risk scoring is never "guessed" by the model</td>
-        </tr>
-        <tr>
-          <td><span class="tier-badge">Tier 4</span></td>
-          <td><strong>Food-Composition Data</strong></td>
-          <td>USDA FoodData Central, Gulf/Saudi food-composition tables, SFDA food databases, manufacturer label data</td>
-          <td>Numeric backbone — nutrient values per food/portion for the calculation engine</td>
-        </tr>
-        <tr>
-          <td><span class="tier-badge">Tier 5</span></td>
-          <td><strong>Interoperability Standards</strong></td>
-          <td>HL7 FHIR, Apple HealthKit, Google Health Connect, Fitbit API, Garmin Health API, WHOOP developer API</td>
-          <td>Read labs/demographics from EHR; ingest wearable streams; write nutrition notes back</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-</section>
-
-<hr class="section-divider"/>
-
-<!-- DISEASE MODULES -->
-<section id="disease-modules" style="max-width:1200px;margin:0 auto;padding:80px 2rem">
-  <div class="fade-in">
-    <p class="section-label">Clinical Depth</p>
-    <h2>Disease-Specific Modules</h2>
-    <p class="section-intro">Each module shows how a clinical guideline becomes an approved/avoided food list and a sample-day plan — generated by the rules engine + food-composition DB and reviewed by a dietitian.</p>
-  </div>
-
-  <div class="disease-tabs fade-in">
-    <button class="tab-btn active" onclick="showTab('renal', this)">🫘 Renal (CKD)</button>
-    <button class="tab-btn" onclick="showTab('hepatic', this)">🩺 Hepatic (Cirrhosis)</button>
-    <button class="tab-btn" onclick="showTab('lipid', this)">💉 Hyperlipidaemia</button>
-    <button class="tab-btn" onclick="showTab('iem', this)">⚗️ Inborn Errors (IEM)</button>
-  </div>
-
-  <div id="tab-renal" class="tab-panel active">
-    <div class="diet-box targets">
-      <h4>Nutrient Targets (KDOQI 2020)</h4>
-      <ul>
-        <li>Non-dialysis: protein 0.55–0.60 g/kg/day</li>
-        <li>Dialysis: protein 1.0–1.2 g/kg/day</li>
-        <li>Energy: 25–35 kcal/kg</li>
-        <li>Individualise Na⁺, K⁺, PO₄</li>
-      </ul>
-    </div>
-    <div class="diet-box approved">
-      <h4>Generally Approved</h4>
-      <ul>
-        <li>Apple, berries, grapes</li>
-        <li>Cabbage, cauliflower, green beans</li>
-        <li>White rice / bread</li>
-        <li>Egg white</li>
-        <li>Lower-K⁺ vegetables</li>
-      </ul>
-    </div>
-    <div class="diet-box avoid">
-      <h4>Limit / Avoid</h4>
-      <ul>
-        <li>High-K⁺: banana, orange, potato, tomato, dates, dried fruit, avocado</li>
-        <li>High-PO₄: dairy, cola, processed meat, nuts, bran</li>
-        <li>High-Na⁺: canned, pickled, processed foods</li>
-      </ul>
+  <!-- ── DISCLAIMER ── -->
+  <div class="disclaimer">
+    <div class="disc-icon">⚠️</div>
+    <div>
+      <strong>Educational Disclaimer:</strong> NutriCare AI is designed for educational and awareness purposes only.
+      The risk scores and recommendations generated by this tool are <strong>not a medical diagnosis</strong>, do not replace
+      professional clinical evaluation, and should not be used to make medical decisions.
+      Always consult a qualified healthcare provider, registered dietitian, or licensed physician for personalised medical advice.
     </div>
   </div>
 
-  <div id="tab-hepatic" class="tab-panel">
-    <div class="diet-box targets">
-      <h4>Nutrient Targets (ESPEN/EASL)</h4>
-      <ul>
-        <li>Protein: 1.2–1.5 g/kg/day — NOT restricted</li>
-        <li>Energy: ~35 kcal/kg/day</li>
-        <li>4–6 small meals + late-evening carbohydrate snack</li>
-        <li>Na⁺ &lt;2 g/day if ascites present</li>
-      </ul>
-    </div>
-    <div class="diet-box approved">
-      <h4>Generally Approved</h4>
-      <ul>
-        <li>Dairy &amp; vegetable protein (preferred in HE)</li>
-        <li>Complex carbohydrates</li>
-        <li>Bedtime snack (prevents overnight fasting)</li>
-        <li>BCAA supplement if protein-intolerant</li>
-      </ul>
-    </div>
-    <div class="diet-box avoid">
-      <h4>Limit / Avoid</h4>
-      <ul>
-        <li>Alcohol (absolute)</li>
-        <li>Excess sodium</li>
-        <li>High fructose/sucrose loads</li>
-        <li>Raw shellfish (Vibrio risk)</li>
-      </ul>
-    </div>
-  </div>
+</div><!-- /wrapper -->
 
-  <div id="tab-lipid" class="tab-panel">
-    <div class="diet-box targets">
-      <h4>Targets (ACC/AHA 2018)</h4>
-      <ul>
-        <li>Saturated fat &lt;6–7% of total energy</li>
-        <li>Eliminate trans fats completely</li>
-        <li>Plant sterols/stanols ~2 g/day</li>
-        <li>Soluble fibre ≥10 g/day (oats, legumes)</li>
-      </ul>
-    </div>
-    <div class="diet-box approved">
-      <h4>Generally Approved</h4>
-      <ul>
-        <li>Oily fish (omega-3)</li>
-        <li>Oats &amp; soluble fibre</li>
-        <li>Legumes, nuts, olive oil</li>
-        <li>Abundant vegetables &amp; fruit</li>
-        <li>Mediterranean dietary pattern</li>
-      </ul>
-    </div>
-    <div class="diet-box avoid">
-      <h4>Limit / Avoid</h4>
-      <ul>
-        <li>Fried foods</li>
-        <li>Processed/red meat</li>
-        <li>Full-fat dairy, butter, ghee</li>
-        <li>Pastries and refined sugar</li>
-      </ul>
-    </div>
-  </div>
-
-  <div id="tab-iem" class="tab-panel">
-    <div class="diet-box targets" style="grid-column:1/-1">
-      <h4>⚠️ IEM — Highest Risk Module — Mandatory Clinician Sign-Off</h4>
-      <ul style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem">
-        <li><strong>PKU:</strong> Restrict phenylalanine (limit meat, fish, egg, dairy, legumes, nuts, aspartame); Phe-free medical formula + low-protein modified foods; lifelong</li>
-        <li><strong>MSUD:</strong> Restrict branched-chain amino acids (leucine, isoleucine, valine); BCAA-free medical formula</li>
-        <li><strong>Galactosaemia:</strong> Eliminate lactose/galactose (no milk/dairy); soy or specialised infant formula</li>
-        <li><strong>Urea-cycle disorders:</strong> Protein restriction + essential amino-acid supplements + nitrogen-scavenger therapy (medical supervision mandatory)</li>
-      </ul>
-    </div>
-    <div class="diet-box avoid" style="grid-column:1/-1">
-      <h4>Safety Stance</h4>
-      <ul>
-        <li>IEM modules NEVER operate autonomously — draft and educate only</li>
-        <li>A metabolic dietitian/physician approves every plan before release to patient</li>
-        <li>Module sits in the highest SaMD risk tier with mandatory human sign-off</li>
-        <li>Errors in IEM diet management can be fatal — zero tolerance for automation without oversight</li>
-      </ul>
-    </div>
-  </div>
-
-  <div style="margin-top:2rem;background:#fef3c7;border:1px solid #fbbf24;border-radius:12px;padding:1.25rem 1.5rem;font-size:0.88rem;color:#78350f" class="fade-in">
-    <strong>Teaching point:</strong> The old "protein-restrict the liver patient" reflex is now contraindicated per current guidelines.
-    An app that hard-codes outdated logic would harm patients — which is exactly why guideline-versioned grounding
-    and clinician oversight are core, not optional.
-  </div>
-</section>
-
-<hr class="section-divider"/>
-
-<!-- ROADMAP -->
-<section id="roadmap" style="max-width:1200px;margin:0 auto;padding:80px 2rem">
-  <div class="fade-in">
-    <p class="section-label">Project Roadmap</p>
-    <h2>8-Session Capstone Journey</h2>
-    <p class="section-intro">Mapped to the AI-in-Healthcare capstone curriculum, each session delivers a concrete product milestone — from idea generation to final pitch.</p>
-  </div>
-  <div class="roadmap-grid fade-in">
-    <div class="roadmap-card">
-      <div class="session-num">Session 1</div>
-      <h4>Idea Generation</h4>
-      <p>Automate and supervise the Medical Nutrition Therapy workflow end-to-end. Rich embedded data spanning demographics, labs, and wearable streams.</p>
-    </div>
-    <div class="roadmap-card">
-      <div class="session-num">Session 2</div>
-      <h4>Data &amp; Process</h4>
-      <p>Process map of MNT (current → future); structured/unstructured data inventory; data-infrastructure sketch with FHIR + wearable connectors.</p>
-    </div>
-    <div class="roadmap-card">
-      <div class="session-num">Session 3</div>
-      <h4>Readiness Checkpoint</h4>
-      <p>Five-Pillars AI-readiness matrix: People, Data, Process, Governance, Technology. Governance identified as the critical path.</p>
-    </div>
-    <div class="roadmap-card">
-      <div class="session-num">Session 4</div>
-      <h4>Predictive Use-Cases</h4>
-      <p>Malnutrition risk stratification, diet non-adherence prediction, early clinical deterioration warning, and readmission-risk scoring.</p>
-    </div>
-    <div class="roadmap-card">
-      <div class="session-num">Session 5</div>
-      <h4>Prompt Engineering</h4>
-      <p>Three clinical-documentation prompts: ADIME/SOAP note, patient-facing meal plan, and pre-consult dietitian summary. Evaluated on accuracy, safety, completeness.</p>
-    </div>
-    <div class="roadmap-card">
-      <div class="session-num">Session 6</div>
-      <h4>Safety &amp; Trust</h4>
-      <p>Top-3 risks + mitigations + explainability feature: "Why this recommendation" panel showing source guideline, triggered rule, and patient value.</p>
-    </div>
-    <div class="roadmap-card">
-      <div class="session-num">Session 7</div>
-      <h4>Ethics &amp; Governance</h4>
-      <p>Bias/fairness assessment across cultural, subgroup and access dimensions. Full governance framework aligned with SFDA SaMD and Saudi PDPL.</p>
-    </div>
-    <div class="roadmap-card">
-      <div class="session-num">Session 8</div>
-      <h4>Final Pitch</h4>
-      <p>Value proposition, Business Model Canvas, phased feasibility roadmap from MVP through clinical pilot, regulatory clearance, and multi-site rollout.</p>
-    </div>
-  </div>
-</section>
-
-<hr class="section-divider"/>
-
-<!-- PROMPT ENGINEERING -->
-<section id="prompts" style="max-width:1200px;margin:0 auto;padding:80px 2rem">
-  <div class="fade-in">
-    <p class="section-label">Session 5 — Prompt Engineering</p>
-    <h2>Clinical-Grade AI Prompts</h2>
-    <p class="section-intro">Every AI output is evaluated on three strict criteria: <strong>accuracy</strong> (numeric values trace to source fields), <strong>safety</strong> (100% of generated foods pass the restriction-profile filter), and <strong>completeness</strong> (all sections present, missing data explicitly marked).</p>
-  </div>
-  <div class="prompt-cards fade-in">
-    <div class="prompt-card">
-      <div class="prompt-label">Prompt 1 — Clinical Documentation</div>
-      <h4>ADIME / SOAP Nutrition Note</h4>
-      <pre>"You are a clinical-nutrition documentation assistant. Using ONLY the structured fields provided (demographics, diagnoses, anthropometrics, labs, intake), draft an ADIME note (Assessment, Diagnosis, Intervention, Monitoring/Evaluation). State the nutrition diagnosis as a PES statement. Do not invent values; if a field is missing, write 'not provided.' Flag any value outside the safe range for the patient's condition."</pre>
-    </div>
-    <div class="prompt-card">
-      <div class="prompt-label">Prompt 2 — Patient-Facing</div>
-      <h4>Culturally-Tailored Meal Plan</h4>
-      <pre>"Given the patient's condition, nutrient targets and restriction profile (provided), generate a one-day plan (breakfast, lunch, dinner, two snacks) using Saudi/Gulf foods. Output an 'approved' and an 'avoid' list. Every item MUST satisfy the restriction profile; if any candidate food violates it, exclude it and say why. Keep language at a 6th-grade reading level, in Arabic or English per preference."</pre>
-    </div>
-    <div class="prompt-card">
-      <div class="prompt-label">Prompt 3 — Clinician Summary</div>
-      <h4>Pre-Consult Dietitian Brief</h4>
-      <pre>"Summarise this patient's nutrition status for the dietitian in &lt;150 words: trend in weight and key labs, adherence signal from wearable/log data, current plan, and the top three issues to address. Cite the specific data points used. Do not give recommendations — that is the clinician's role."</pre>
-    </div>
-  </div>
-</section>
-
-<hr class="section-divider"/>
-
-<!-- SAFETY -->
-<section id="safety" style="max-width:1200px;margin:0 auto;padding:80px 2rem">
-  <div class="fade-in">
-    <p class="section-label">Session 6 — Safety &amp; Trust</p>
-    <h2>Risk Mitigations &amp; Explainability</h2>
-    <p class="section-intro">Safety is not a feature — it is the foundation. For high-risk conditions, the AI informs and drafts; the clinician always approves.</p>
-  </div>
-  <table class="risk-table fade-in">
-    <thead>
-      <tr><th>Risk</th><th>Severity</th><th>Mitigation</th></tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>Hallucinated recommendation violating disease restriction</strong><br><span style="color:#64748b;font-size:0.83rem">e.g., high-K⁺ food to dialysis patient; protein to PKU patient</span></td>
-        <td><span class="risk-badge high">Critical</span></td>
-        <td>Deterministic guardrail layer filters EVERY model output against the patient's restriction profile before display. Constrained generation. The LLM is never the sole arbiter for high-risk conditions. Refusal-to-answer when confidence is low.</td>
-      </tr>
-      <tr>
-        <td><strong>Incorrect nutrient calculation / unit error</strong><br><span style="color:#64748b;font-size:0.83rem">Math errors in the calculation engine</span></td>
-        <td><span class="risk-badge high">High</span></td>
-        <td>All quantitative calculations run in validated deterministic code against the verified food-composition DB — not the LLM. The math is shown and auditable. Dietitian reviews before release to patient.</td>
-      </tr>
-      <tr>
-        <td><strong>Over-reliance / automation bias</strong><br><span style="color:#64748b;font-size:0.83rem">Especially for IEM and unstable patients</span></td>
-        <td><span class="risk-badge medium">Medium</span></td>
-        <td>Risk-tiered human-in-the-loop: the app informs/drives but does not autonomously treat. Mandatory clinician sign-off for high-risk tiers. Explicit scope limits. Escalation triggers. Wearable alerts routed to clinicians, not just patients.</td>
-      </tr>
-    </tbody>
-  </table>
-
-  <div style="margin-top:2.5rem;background:#f0fdf4;border:1px solid #86efac;border-radius:16px;padding:2rem" class="fade-in">
-    <h3 style="color:#14532d;margin-bottom:1rem">🔍 Explainability Feature — "Why This Recommendation" Panel</h3>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem">
-      <div style="background:#fff;border-radius:10px;padding:1rem;border:1px solid #bbf7d0">
-        <div style="font-size:0.75rem;font-weight:700;color:#16a34a;text-transform:uppercase;margin-bottom:4px">A — Source</div>
-        <p style="font-size:0.85rem;color:#475569">The guideline and version that triggered this recommendation (e.g., "KDOQI 2020 §3.2")</p>
-      </div>
-      <div style="background:#fff;border-radius:10px;padding:1rem;border:1px solid #bbf7d0">
-        <div style="font-size:0.75rem;font-weight:700;color:#16a34a;text-transform:uppercase;margin-bottom:4px">B — Rule Fired</div>
-        <p style="font-size:0.85rem;color:#475569">The specific rule and patient value that triggered it (e.g., "K⁺ 5.8 mmol/L → high-K⁺ limit applied")</p>
-      </div>
-      <div style="background:#fff;border-radius:10px;padding:1rem;border:1px solid #bbf7d0">
-        <div style="font-size:0.75rem;font-weight:700;color:#16a34a;text-transform:uppercase;margin-bottom:4px">C — Confidence</div>
-        <p style="font-size:0.85rem;color:#475569">A confidence indicator — low-confidence outputs are flagged and held for review</p>
-      </div>
-      <div style="background:#fff;border-radius:10px;padding:1rem;border:1px solid #bbf7d0">
-        <div style="font-size:0.75rem;font-weight:700;color:#16a34a;text-transform:uppercase;margin-bottom:4px">D — Escalate</div>
-        <p style="font-size:0.85rem;color:#475569">One-tap "Flag to Dietitian" — turns any recommendation into a clinical review request</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<hr class="section-divider"/>
-
-<!-- GOVERNANCE -->
-<section id="governance" style="max-width:1200px;margin:0 auto;padding:80px 2rem">
-  <div class="fade-in">
-    <p class="section-label">Session 7 — Ethics &amp; Governance</p>
-    <h2>AI Readiness: Five Pillars</h2>
-    <p class="section-intro">Governance is the critical path. The project is strong on process, workable on people/data/tech, and gated on governance — which is also where the rubric awards the most defensible marks.</p>
-  </div>
-  <div class="pillars fade-in">
-    <div class="pillar">
-      <div style="font-size:2rem;margin-bottom:.75rem">👥</div>
-      <h4>People</h4>
-      <p>Dietitians, physicians, IT and a clinical champion. Change-management and metabolic-dietitian sign-off for IEM required.</p>
-      <div class="status-label amber"><span class="status-dot amber"></span>Amber — In Progress</div>
-    </div>
-    <div class="pillar">
-      <div style="font-size:2rem;margin-bottom:.75rem">📊</div>
-      <h4>Data</h4>
-      <p>Labs &amp; demographics in HIS; gaps in structured intake data and localised food-composition coverage. FHIR access needed.</p>
-      <div class="status-label amber"><span class="status-dot amber"></span>Amber — In Progress</div>
-    </div>
-    <div class="pillar">
-      <div style="font-size:2rem;margin-bottom:.75rem">⚙️</div>
-      <h4>Process</h4>
-      <p>MNT workflow is well understood and mapped. Integration points into clinic and ward rounds are clear.</p>
-      <div class="status-label green"><span class="status-dot green"></span>Green — Ready</div>
-    </div>
-    <div class="pillar">
-      <div style="font-size:2rem;margin-bottom:.75rem">🏛️</div>
-      <h4>Governance</h4>
-      <p>SFDA SaMD pathway and PDPL obligations identified. AI governance committee, DPO, and clinical-validation protocol needed before go-live.</p>
-      <div class="status-label red"><span class="status-dot red"></span>Red — Critical Path</div>
-    </div>
-    <div class="pillar">
-      <div style="font-size:2rem;margin-bottom:.75rem">💻</div>
-      <h4>Technology</h4>
-      <p>Cloud + LLM API + ML stack feasible. Wearable SDKs available. In-Kingdom hosting and security hardening required.</p>
-      <div class="status-label amber"><span class="status-dot amber"></span>Amber — In Progress</div>
-    </div>
-  </div>
-
-  <div style="margin-top:2.5rem" class="fade-in">
-    <h3 style="margin-bottom:1.5rem;font-size:1.3rem">Saudi Regulatory Compliance</h3>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem">
-      <div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:1.75rem">
-        <div style="font-weight:700;margin-bottom:.75rem;color:#0f172a">🏥 SFDA — Software as Medical Device</div>
-        <ul style="list-style:none;font-size:0.88rem;color:#475569">
-          <li style="padding:5px 0;border-bottom:1px solid #f1f5f9">• Classify per MDS-G5; follow SaMD guidance (MDS-G23)</li>
-          <li style="padding:5px 0;border-bottom:1px solid #f1f5f9">• Apply AI/ML medical-device guidance (MDS-G010, 2022)</li>
-          <li style="padding:5px 0;border-bottom:1px solid #f1f5f9">• Obtain MDMA via the GHAD system</li>
-          <li style="padding:5px 0">• Assign UDI and list in Saudi-DI</li>
-        </ul>
-      </div>
-      <div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:1.75rem">
-        <div style="font-weight:700;margin-bottom:.75rem;color:#0f172a">🔒 PDPL — Personal Data Protection Law</div>
-        <ul style="list-style:none;font-size:0.88rem;color:#475569">
-          <li style="padding:5px 0;border-bottom:1px solid #f1f5f9">• Health data = sensitive personal data → explicit consent required</li>
-          <li style="padding:5px 0;border-bottom:1px solid #f1f5f9">• In-Kingdom data residency; controlled cross-border transfer</li>
-          <li style="padding:5px 0;border-bottom:1px solid #f1f5f9">• Appoint a DPO; honour data-subject rights</li>
-          <li style="padding:5px 0">• Non-compliance: fines up to SAR 5M + criminal liability</li>
-        </ul>
-      </div>
-    </div>
-  </div>
-</section>
-
-<hr class="section-divider"/>
-
-<!-- BUSINESS CASE -->
-<section id="business" style="max-width:1200px;margin:0 auto;padding:80px 2rem">
-  <div class="fade-in">
-    <p class="section-label">Session 8 — Final Pitch</p>
-    <h2>Business Case &amp; Feasibility</h2>
-    <p class="section-intro">NutriCare AI advances Saudi Vision 2030 preventive-health and digital-health goals while delivering measurable clinical and financial outcomes.</p>
-  </div>
-
-  <div class="value-grid fade-in">
-    <div class="value-card">
-      <h4>Clinical Value</h4>
-      <p>Scales medical nutrition therapy beyond limited dietitian headcount. Improves adherence and clinical outcomes. Reduces nutrition-related complications, length of stay, and readmissions.</p>
-    </div>
-    <div class="value-card">
-      <h4>Strategic Value</h4>
-      <p>Advances Saudi Vision 2030 preventive-health and digital-health goals. Supports value-based care. High Saudi relevance for IEM due to elevated consanguinity-related prevalence.</p>
-    </div>
-    <div class="value-card">
-      <h4>Patient Value</h4>
-      <p>Culturally-tailored Saudi/Gulf meal plans. Continuous monitoring with wearable sync. Virtual consultation access. Optional grocery/meal-delivery fulfilment.</p>
-    </div>
-    <div class="value-card">
-      <h4>Financial Value</h4>
-      <p>B2B SaaS licence (hospitals/clinics). B2C subscription. Store/meal-partner commission. Payer value-based contracts. Multiple revenue streams aligned to outcomes.</p>
-    </div>
-  </div>
-
-  <div style="margin-top:2.5rem" class="fade-in">
-    <h3 style="margin-bottom:1.5rem;font-size:1.3rem">Phased Roadmap</h3>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1.25rem">
-      <div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:1.5rem;border-top:4px solid #3b82f6">
-        <div style="font-size:0.75rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;margin-bottom:.5rem">Phase 1 — MVP</div>
-        <p style="font-size:0.88rem;color:#475569">Healthy track + 2 disease modules (diabetes, renal) + food logging + wearable read + dietitian dashboard</p>
-      </div>
-      <div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:1.5rem;border-top:4px solid var(--green)">
-        <div style="font-size:0.75rem;font-weight:700;color:#14532d;text-transform:uppercase;margin-bottom:.5rem">Phase 2 — Clinical Pilot</div>
-        <p style="font-size:0.88rem;color:#475569">Validation study at Dr. Mohammed Al-Faqih Hospital. Evaluate adherence, accuracy vs. dietitian, safety-filter performance.</p>
-      </div>
-      <div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:1.5rem;border-top:4px solid var(--amber)">
-        <div style="font-size:0.75rem;font-weight:700;color:#b45309;text-transform:uppercase;margin-bottom:.5rem">Phase 3 — Regulatory</div>
-        <p style="font-size:0.88rem;color:#475569">SFDA SaMD classification &amp; MDMA application. PDPL compliance build-out. Governance committee formalisation.</p>
-      </div>
-      <div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:1.5rem;border-top:4px solid #8b5cf6">
-        <div style="font-size:0.75rem;font-weight:700;color:#6d28d9;text-transform:uppercase;margin-bottom:.5rem">Phase 4 — Scale</div>
-        <p style="font-size:0.88rem;color:#475569">Add hepatic, IEM, oncology modules. Store/meal-delivery integration. Multi-site rollout across Fakeeh Care Group.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<hr class="section-divider"/>
-
-<!-- REFERENCES -->
-<section id="references" style="max-width:1200px;margin:0 auto;padding:80px 2rem">
-  <div class="fade-in">
-    <p class="section-label">Evidence Base</p>
-    <h2>Key Documented Sources</h2>
-    <p class="section-intro">All guideline versions were verified at time of writing. Confirm the latest edition (especially the annually-updated ADA standards) before final pitch.</p>
-  </div>
-  <ol class="ref-list fade-in">
-    <li>KDOQI Clinical Practice Guideline for Nutrition in CKD: 2020 Update — National Kidney Foundation &amp; Academy of Nutrition and Dietetics (Am J Kidney Dis, 2020)</li>
-    <li>ESPEN guideline &amp; practical guideline on Clinical Nutrition in Liver Disease (Clinical Nutrition, 2019); EASL nutrition guidance; ACG malnutrition guidance (2025)</li>
-    <li>ACC/AHA Guideline on the Management of Blood Cholesterol (2018); ESC/EAS dyslipidaemia guidance; DASH &amp; Mediterranean dietary patterns</li>
-    <li>ADA Standards of Care in Diabetes (current annual edition) — nutrition therapy, carbohydrate counting, glycaemic index/load</li>
-    <li>GMDI/SERN nutrition-management guidelines and ACMG ACT sheets for inborn errors of metabolism (PKU, MSUD, galactosaemia, urea-cycle disorders, organic acidaemias, FAOD)</li>
-    <li>Saudi MoH — Healthy Food Palm (2012); SFDA National Nutrition Committee — Saudi Healthy Plate (2020/2024); Saudi Healthy Eating Index (SHEI)</li>
-    <li>WHO healthy-diet and infant &amp; young-child feeding guidance; Dietary Guidelines for Americans (USDA/HHS, current edition)</li>
-    <li>Screening tools: GLIM criteria, NRS-2002, MUST, MNA, SGA, STAMP/STRONGkids; ADIME documentation standard</li>
-    <li>USDA FoodData Central; regional/Gulf food-composition tables; SFDA food databases</li>
-    <li>SFDA medical-device guidance: MDS-G5 (classification), MDS-G23 (SaMD), MDS-G010 (AI/ML-based medical devices, 2022); MDMA via GHAD; Saudi-DI/UDI</li>
-    <li>Saudi PDPL — Royal Decree M/19 (2021), Implementing Regulations (2023), enforced by SDAIA from 14 Sep 2024</li>
-    <li>Interoperability: HL7 FHIR; Apple HealthKit; Google Health Connect; Fitbit Web API; Garmin Health API; WHOOP developer API</li>
-  </ol>
-</section>
-
-<!-- FOOTER -->
-<footer>
-  <strong>NutriCare AI</strong> — An AI-Powered Clinical &amp; Lifestyle Nutrition Platform
-  <div class="footer-meta">
-    Capstone Project · Group 3 · AI in Healthcare · The American University in Cairo — Onsi Sawiris School of Business · June 2025
-  </div>
-  <div class="footer-meta" style="margin-top:.5rem">غذائي — نظام التغذية السريرية الذكي</div>
-</footer>
-
+<!-- ════════════════ JAVASCRIPT ════════════════ -->
 <script>
-  // Tab switching
-  function showTab(id, btn) {
-    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-    document.getElementById('tab-' + id).classList.add('active');
-    btn.classList.add('active');
+/* ───────────────────────────────────────────────
+   RISK ENGINE
+   Returns an object with score (0–100),
+   category, factors, and recommendations
+─────────────────────────────────────────────── */
+function calcRisk(d) {
+  let score = 0;
+  const factors = [];        // { name, weight, pct, color }
+  const recs    = [];        // { icon, text }
+
+  /* ── 1. BMI ── */
+  const bmi = d.bmi;
+  let bmiScore = 0;
+  if      (bmi < 18.5)            bmiScore = 18;
+  else if (bmi < 25)              bmiScore = 0;
+  else if (bmi < 30)              bmiScore = 12;
+  else if (bmi < 35)              bmiScore = 20;
+  else                            bmiScore = 28;
+  score += bmiScore;
+  factors.push({ name:'BMI', raw: bmi.toFixed(1), pct: bmiScore/28*100,
+    color: bmiScore<10?'#16a34a': bmiScore<18?'#d97706':'#dc2626' });
+  if (bmi >= 25) recs.push({ icon:'⚖️', text:'Target a healthy BMI (18.5–24.9) through a calorie-aware diet and regular exercise.' });
+  if (bmi < 18.5) recs.push({ icon:'🍽️', text:'Your BMI is below healthy range. Work with a dietitian to build a nutrient-dense meal plan.' });
+
+  /* ── 2. Age ── */
+  let ageScore = 0;
+  if      (d.age < 30) ageScore = 0;
+  else if (d.age < 45) ageScore = 5;
+  else if (d.age < 60) ageScore = 10;
+  else                 ageScore = 15;
+  score += ageScore;
+  factors.push({ name:'Age', raw: d.age + ' yrs', pct: ageScore/15*100,
+    color: ageScore<5?'#16a34a': ageScore<10?'#d97706':'#dc2626' });
+
+  /* ── 3. Blood Pressure ── */
+  const bpMap = { normal:0, elevated:8, high1:14, high2:20, crisis:28 };
+  const bpScore = bpMap[d.bp] || 0;
+  score += bpScore;
+  factors.push({ name:'Blood Pressure', raw: d.bp.replace('_',' '), pct: bpScore/28*100,
+    color: bpScore===0?'#16a34a': bpScore<14?'#d97706':'#dc2626' });
+  if (bpScore >= 14) recs.push({ icon:'🫀', text:'Your blood pressure is elevated. Reduce sodium intake, limit caffeine, and consult your physician about monitoring it regularly.' });
+
+  /* ── 4. Blood Sugar ── */
+  const sugarMap = { normal:0, prediabetes:12, diabetes:22 };
+  const sugarScore = sugarMap[d.sugar] || 0;
+  score += sugarScore;
+  factors.push({ name:'Blood Sugar', raw: d.sugar, pct: sugarScore/22*100,
+    color: sugarScore===0?'#16a34a': sugarScore<12?'#d97706':'#dc2626' });
+  if (sugarScore >= 12) recs.push({ icon:'🩸', text:'Elevated blood sugar detected. Prioritise low-glycaemic foods, fibre-rich vegetables, and limit refined carbohydrates and added sugars.' });
+
+  /* ── 5. Activity Level ── */
+  const actMap = { very_active:0, active:3, moderate:6, light:12, sedentary:18 };
+  const actScore = actMap[d.activity] || 0;
+  score += actScore;
+  factors.push({ name:'Physical Activity', raw: d.activity.replace('_',' '), pct: actScore/18*100,
+    color: actScore<6?'#16a34a': actScore<12?'#d97706':'#dc2626' });
+  if (actScore >= 10) recs.push({ icon:'🏃', text:'Aim for at least 150 min of moderate aerobic activity per week. Start with brisk walking if you\'re currently sedentary.' });
+
+  /* ── 6. Diet ── */
+  const dietMap = { mediterranean:0, vegetarian:2, balanced:4, keto:7, high_carb:14, high_fat:16 };
+  const dietScore = dietMap[d.diet] || 0;
+  score += dietScore;
+  factors.push({ name:'Diet Quality', raw: d.diet.replace('_',' '), pct: dietScore/16*100,
+    color: dietScore<5?'#16a34a': dietScore<10?'#d97706':'#dc2626' });
+  if (dietScore >= 10) recs.push({ icon:'🥗', text:'Shift towards a Mediterranean-style diet: more vegetables, legumes, whole grains, oily fish, and healthy fats like olive oil.' });
+
+  /* ── 7. Sleep ── */
+  const sleepMap = { very_low:16, low:10, optimal:0, high:5 };
+  const sleepScore = sleepMap[d.sleep] || 0;
+  score += sleepScore;
+  factors.push({ name:'Sleep Quality', raw: d.sleep.replace('_',' '), pct: sleepScore/16*100,
+    color: sleepScore===0?'#16a34a': sleepScore<10?'#d97706':'#dc2626' });
+  if (sleepScore >= 10) recs.push({ icon:'😴', text:'Poor sleep raises cortisol and increases appetite for high-calorie foods. Aim for 7–9 hours of quality sleep per night.' });
+
+  /* ── 8. Water Intake ── */
+  const waterMap = { low:8, moderate:4, good:0, high:2 };
+  const waterScore = waterMap[d.water] || 0;
+  score += waterScore;
+  factors.push({ name:'Hydration', raw: d.water, pct: waterScore/8*100,
+    color: waterScore===0?'#16a34a': waterScore<5?'#d97706':'#dc2626' });
+  if (waterScore >= 6) recs.push({ icon:'💧', text:'Stay well-hydrated — aim for 2–3 litres of water daily. Dehydration negatively affects metabolism and kidney function.' });
+
+  /* ── 9. Stress ── */
+  const stressMap = { low:0, moderate:5, high:12, severe:18 };
+  const stressScore = stressMap[d.stress] || 0;
+  score += stressScore;
+  factors.push({ name:'Stress', raw: d.stress, pct: stressScore/18*100,
+    color: stressScore<5?'#16a34a': stressScore<12?'#d97706':'#dc2626' });
+  if (stressScore >= 10) recs.push({ icon:'🧘', text:'Chronic stress raises cardiovascular risk and promotes emotional eating. Consider mindfulness, breathing exercises, or speaking to a counsellor.' });
+
+  /* ── 10. Smoking ── */
+  const smokeMap = { never:0, former:6, occasional:12, daily:20 };
+  const smokeScore = smokeMap[d.smoking] || 0;
+  score += smokeScore;
+  factors.push({ name:'Smoking', raw: d.smoking, pct: smokeScore/20*100,
+    color: smokeScore===0?'#16a34a': smokeScore<10?'#d97706':'#dc2626' });
+  if (smokeScore >= 10) recs.push({ icon:'🚭', text:'Smoking significantly raises your risk of cardiovascular disease, lung cancer, and metabolic disorders. Cessation support is available — speak to your doctor.' });
+
+  /* ── 11. Alcohol ── */
+  const alcMap = { none:0, occasional:3, moderate:8, heavy:16 };
+  const alcScore = alcMap[d.alcohol] || 0;
+  score += alcScore;
+  factors.push({ name:'Alcohol', raw: d.alcohol, pct: alcScore/16*100,
+    color: alcScore===0?'#16a34a': alcScore<8?'#d97706':'#dc2626' });
+  if (alcScore >= 8) recs.push({ icon:'🍷', text:'Heavy alcohol use increases liver disease, cancer, and cardiovascular risk. Aim to stay within recommended limits or abstain.' });
+
+  /* ── 12. Family History ── */
+  const famMap = { none:0, diabetes:8, heart:10, cancer:8, multiple:16 };
+  const famScore = famMap[d.family] || 0;
+  score += famScore;
+  factors.push({ name:'Family History', raw: d.family.replace('_',' '), pct: famScore/16*100,
+    color: famScore===0?'#16a34a': famScore<10?'#d97706':'#dc2626' });
+  if (famScore >= 8) recs.push({ icon:'🧬', text:'Family history of chronic disease increases your risk. Schedule regular health screenings and inform your doctor of your family medical history.' });
+
+  /* ── Cap score at 100 ── */
+  score = Math.min(Math.round(score), 100);
+
+  /* ── Category ── */
+  let category, riskLine;
+  if      (score < 30) { category = 'Low';    riskLine = 'Your overall risk profile looks healthy. Maintain your current positive habits.'; }
+  else if (score < 60) { category = 'Medium'; riskLine = 'You have some modifiable risk factors. Small lifestyle changes can make a big difference.'; }
+  else                 { category = 'High';   riskLine = 'Multiple significant risk factors detected. We strongly recommend discussing these results with a healthcare professional.'; }
+
+  /* ── Always add a positive rec ── */
+  if (recs.length === 0)
+    recs.push({ icon:'🌟', text:'Excellent profile! Keep up your healthy diet, regular exercise, and good sleep habits.' });
+  recs.push({ icon:'🩺', text:'Schedule annual health check-ups even when feeling well — early detection saves lives.' });
+
+  /* ── Category breakdown for bar chart ── */
+  const breakdown = {
+    'Metabolic':   Math.min(bmiScore + sugarScore, 50),
+    'Cardiovascular': Math.min(bpScore + smokeScore + alcScore, 60),
+    'Lifestyle':   Math.min(actScore + dietScore + waterScore, 50),
+    'Mental/Sleep':Math.min(stressScore + sleepScore, 40),
+    'Genetic':     Math.min(famScore + ageScore, 40),
+  };
+
+  return { score, category, riskLine, factors, recs, breakdown };
+}
+
+/* ───────────────────────────────────────────────
+   FORM VALIDATION
+─────────────────────────────────────────────── */
+const required = ['gender','bp','sugar','sleep','activity','diet','water','stress','smoking','alcohol','family'];
+
+function validate(data) {
+  let valid = true;
+
+  // Age
+  const age = Number(data.age);
+  const ageOk = data.age && age >= 1 && age <= 120;
+  setErr('age', !ageOk); if (!ageOk) valid = false;
+
+  // Height
+  const ht = Number(data.height);
+  const htOk = data.height && ht >= 50 && ht <= 250;
+  setErr('height', !htOk); if (!htOk) valid = false;
+
+  // Weight
+  const wt = Number(data.weight);
+  const wtOk = data.weight && wt >= 10 && wt <= 500;
+  setErr('weight', !wtOk); if (!wtOk) valid = false;
+
+  // Selects
+  required.forEach(id => {
+    const ok = !!data[id];
+    setErr(id, !ok);
+    if (!ok) valid = false;
+  });
+
+  return valid;
+}
+
+function setErr(id, show) {
+  const el  = document.getElementById(id);
+  const err = document.getElementById(id + '-err');
+  if (!el) return;
+  el.classList.toggle('error', show);
+  if (err) err.classList.toggle('show', show);
+}
+
+/* ───────────────────────────────────────────────
+   AUTO-CALCULATE BMI
+─────────────────────────────────────────────── */
+function updateBMI() {
+  const h = Number(document.getElementById('height').value);
+  const w = Number(document.getElementById('weight').value);
+  const bmiEl = document.getElementById('bmi');
+  if (h > 0 && w > 0) {
+    const bmi = w / ((h/100) ** 2);
+    bmiEl.value = bmi.toFixed(1);
+  } else {
+    bmiEl.value = '';
+  }
+}
+document.getElementById('height').addEventListener('input', updateBMI);
+document.getElementById('weight').addEventListener('input', updateBMI);
+
+/* ───────────────────────────────────────────────
+   GATHER FORM DATA
+─────────────────────────────────────────────── */
+function getFormData() {
+  const val = id => document.getElementById(id).value.trim();
+  return {
+    age:      val('age'),
+    gender:   val('gender'),
+    height:   val('height'),
+    weight:   val('weight'),
+    bmi:      Number(val('bmi')) || 0,
+    bp:       val('bp'),
+    sugar:    val('sugar'),
+    sleep:    val('sleep'),
+    activity: val('activity'),
+    diet:     val('diet'),
+    water:    val('water'),
+    stress:   val('stress'),
+    smoking:  val('smoking'),
+    alcohol:  val('alcohol'),
+    family:   val('family'),
+  };
+}
+
+/* ───────────────────────────────────────────────
+   RENDER RESULTS
+─────────────────────────────────────────────── */
+function renderResults(result) {
+  const { score, category, riskLine, factors, recs, breakdown } = result;
+
+  /* Date */
+  document.getElementById('resultDate').textContent =
+    'Generated ' + new Date().toLocaleDateString('en-US', { dateStyle:'medium' });
+
+  /* Score ring animation */
+  const ring = document.getElementById('ringFill');
+  const circumference = 2 * Math.PI * 66; // 414.69
+  const scoreEl = document.getElementById('ringScore');
+
+  // Color by category
+  const color = category === 'Low' ? '#16a34a' : category === 'Medium' ? '#d97706' : '#dc2626';
+  ring.style.stroke = color;
+
+  // Animate offset
+  const targetOffset = circumference - (score / 100) * circumference;
+  setTimeout(() => { ring.style.strokeDashoffset = targetOffset; }, 100);
+
+  // Animate counter
+  let current = 0;
+  const step = score / 60;
+  const counter = setInterval(() => {
+    current = Math.min(current + step, score);
+    scoreEl.textContent = Math.round(current);
+    if (current >= score) clearInterval(counter);
+  }, 16);
+
+  /* Badge */
+  const badge = document.getElementById('riskBadge');
+  badge.textContent = category + ' Risk';
+  badge.className = 'risk-badge ' + category.toLowerCase();
+  document.getElementById('riskLine').textContent = riskLine;
+
+  /* Factors */
+  const fl = document.getElementById('factorList');
+  fl.innerHTML = '';
+  factors.forEach(f => {
+    const pct = Math.round(f.pct);
+    fl.innerHTML += `
+      <div class="factor-row">
+        <div class="factor-meta">
+          <span class="factor-name">${f.name}</span>
+          <span class="factor-val">${f.raw}</span>
+        </div>
+        <div class="factor-bar-bg">
+          <div class="factor-bar-fill" style="width:0%;background:${f.color}"
+               data-target="${pct}"></div>
+        </div>
+      </div>`;
+  });
+  // Animate bars after paint
+  requestAnimationFrame(() => {
+    document.querySelectorAll('.factor-bar-fill').forEach(bar => {
+      bar.style.width = bar.dataset.target + '%';
+    });
+  });
+
+  /* Recommendations */
+  const rl = document.getElementById('recsList');
+  rl.innerHTML = recs.map(r =>
+    `<li><span class="rec-icon">${r.icon}</span><span>${r.text}</span></li>`
+  ).join('');
+
+  /* Show panels */
+  document.getElementById('emptyState').style.display  = 'none';
+  document.getElementById('resultsPanel').classList.add('show');
+  document.getElementById('chartSection').style.display = 'block';
+
+  /* Render charts (delayed for DOM) */
+  setTimeout(() => {
+    renderRadar(factors);
+    renderBar(breakdown, color);
+  }, 200);
+}
+
+/* ───────────────────────────────────────────────
+   RADAR CHART (canvas)
+─────────────────────────────────────────────── */
+function renderRadar(factors) {
+  const canvas = document.getElementById('radarCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const cx = W/2, cy = H/2, r = Math.min(W,H)/2 - 32;
+  const n = factors.length;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // Background grid
+  for (let ring = 1; ring <= 4; ring++) {
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const angle = (i / n) * 2 * Math.PI - Math.PI / 2;
+      const x = cx + (r * ring / 4) * Math.cos(angle);
+      const y = cy + (r * ring / 4) * Math.sin(angle);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.stroke();
   }
 
-  // Scroll fade-in
-  const observer = new IntersectionObserver((entries) => {
-    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); } });
-  }, { threshold: 0.1 });
-  document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+  // Axes
+  for (let i = 0; i < n; i++) {
+    const angle = (i / n) * 2 * Math.PI - Math.PI / 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + r * Math.cos(angle), cy + r * Math.sin(angle));
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // Data polygon
+  ctx.beginPath();
+  factors.forEach((f, i) => {
+    const angle = (i / n) * 2 * Math.PI - Math.PI / 2;
+    const d = (f.pct / 100) * r;
+    const x = cx + d * Math.cos(angle);
+    const y = cy + d * Math.sin(angle);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.closePath();
+  ctx.fillStyle   = 'rgba(13,148,136,0.18)';
+  ctx.strokeStyle = '#0d9488';
+  ctx.lineWidth   = 2;
+  ctx.fill();
+  ctx.stroke();
+
+  // Data points + labels
+  factors.forEach((f, i) => {
+    const angle = (i / n) * 2 * Math.PI - Math.PI / 2;
+    const d = (f.pct / 100) * r;
+    const x = cx + d * Math.cos(angle);
+    const y = cy + d * Math.sin(angle);
+
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, 2 * Math.PI);
+    ctx.fillStyle = f.color;
+    ctx.fill();
+
+    // Labels on outer ring
+    const lx = cx + (r + 20) * Math.cos(angle);
+    const ly = cy + (r + 20) * Math.sin(angle);
+    ctx.font = '9px Segoe UI, sans-serif';
+    ctx.fillStyle = '#64748b';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(f.name, lx, ly);
+  });
+}
+
+/* ───────────────────────────────────────────────
+   BAR CHART (canvas)
+─────────────────────────────────────────────── */
+function renderBar(breakdown, accentColor) {
+  const canvas = document.getElementById('barCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const labels = Object.keys(breakdown);
+  const values = Object.values(breakdown);
+  const max = 60;
+  const barH = 28, gap = 12, padL = 120, padR = 40, padT = 20, padB = 20;
+
+  ctx.clearRect(0, 0, W, H);
+
+  const colors = ['#0d9488','#6366f1','#f59e0b','#ec4899','#64748b'];
+  const totalH = labels.length * (barH + gap) - gap;
+  const startY = (H - totalH) / 2;
+
+  labels.forEach((label, i) => {
+    const y = startY + i * (barH + gap);
+    const pct = values[i] / max;
+    const bW = (W - padL - padR) * Math.min(pct, 1);
+
+    // Background bar
+    ctx.fillStyle = '#f1f5f9';
+    ctx.beginPath();
+    ctx.roundRect(padL, y, W - padL - padR, barH, 6);
+    ctx.fill();
+
+    // Value bar
+    ctx.fillStyle = colors[i];
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    ctx.roundRect(padL, y, Math.max(bW, 4), barH, 6);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Label
+    ctx.font = 'bold 11px Segoe UI, sans-serif';
+    ctx.fillStyle = '#0f172a';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, padL - 8, y + barH / 2);
+
+    // Value text
+    ctx.font = '10px Segoe UI, sans-serif';
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'left';
+    ctx.fillText(values[i], padL + 8, y + barH / 2);
+  });
+
+  // Axis line
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(padL, padT);
+  ctx.lineTo(padL, H - padB);
+  ctx.stroke();
+}
+
+/* ───────────────────────────────────────────────
+   FORM SUBMIT
+─────────────────────────────────────────────── */
+document.getElementById('healthForm').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const data = getFormData();
+  if (!validate(data)) {
+    // Scroll to first error
+    const firstErr = document.querySelector('.error');
+    if (firstErr) firstErr.scrollIntoView({ behavior:'smooth', block:'center' });
+    return;
+  }
+
+  // Loading state
+  const btn = document.getElementById('predictBtn');
+  btn.classList.add('loading');
+  btn.disabled = true;
+
+  // Simulate brief AI processing delay for UX realism
+  setTimeout(() => {
+    btn.classList.remove('loading');
+    btn.disabled = false;
+    const result = calcRisk(data);
+    renderResults(result);
+    // Scroll to results on mobile
+    document.getElementById('resultsPanel').scrollIntoView({ behavior:'smooth', block:'start' });
+  }, 1200);
+});
+
+// Clear error on change
+document.querySelectorAll('input, select').forEach(el => {
+  el.addEventListener('change', () => { el.classList.remove('error'); });
+  el.addEventListener('input',  () => { el.classList.remove('error'); });
+});
 </script>
+
 </body>
 </html>
