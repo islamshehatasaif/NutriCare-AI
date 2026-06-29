@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NutriCare AI · Physician</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><div class="logo">غ</div><span data-t="appName">NutriCare AI</span></div>
+      <nav class="nav" id="nav">
+        <a data-page="dashboard" class="active">📊 <span data-t="dashboard">Dashboard</span></a>
+        <a data-page="patients">👥 <span data-t="patients">Patients</span></a>
+        <a data-page="risk">🎯 <span data-t="risk">Risk Prediction</span></a>
+        <a data-page="aibot">🤖 <span data-t="aiBot">AI Assistant</span></a>
+        <a data-page="foods">🍽️ <span data-t="foods">Food Database</span></a>
+        <a data-page="modules">🏥 <span data-t="modules">Disease Modules</span></a>
+        <a data-page="appointments">📅 <span data-t="appointments">Appointments</span></a>
+      </nav>
+      <p class="disclaimer" data-t="disclaimer"></p>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <div><h2 id="pageTitle" data-t="dashboard">Dashboard</h2><span class="muted" id="who"></span></div>
+        <div class="row" style="gap:8px">
+          <button class="btn btn-sm" id="langBtn">العربية</button>
+          <button class="btn btn-sm" id="themeBtn">🌙</button>
+          <button class="btn btn-sm" id="logout" data-t="signOut">Sign out</button>
+        </div>
+      </div>
+      <div id="content"></div>
+    </main>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+  const { t, api, esc, riskGauge, requireAuth } = NC;
+  const u = requireAuth('physician'); if (u) document.getElementById('who').textContent = u.name;
+  const C = document.getElementById('content');
+  let PATIENTS = [], MODULES = {};
+
+  langBtn.onclick = () => { const n = NC.getLang() === 'en' ? 'ar' : 'en'; NC.setLang(n); langBtn.textContent = n === 'en' ? 'العربية' : 'English'; render(); };
+  themeBtn.onclick = NC.toggleTheme; logout.onclick = NC.logout;
+  NC.onLangChange = () => { document.getElementById('pageTitle').textContent = t(current); };
+
+  document.getElementById('nav').addEventListener('click', e => {
+    const a = e.target.closest('a'); if (!a) return;
+    document.querySelectorAll('.nav a').forEach(x => x.classList.remove('active'));
+    a.classList.add('active'); current = a.dataset.page; document.getElementById('pageTitle').textContent = t(current); render();
+  });
+  let current = 'dashboard';
+
+  NC.connectSocket((ev) => { if (['patient-updated','patient-activity','note-approved'].includes(ev)) loadAndRender(); });
+
+  async function loadAndRender() { PATIENTS = await api('/patients'); render(); }
+  async function render() {
+    if (current === 'dashboard') return renderDashboard();
+    if (current === 'patients') return renderPatients();
+    if (current === 'risk') return renderRisk();
+    if (current === 'aibot') return renderAiBot();
+    if (current === 'foods') return renderFoods();
+    if (current === 'modules') return renderModules();
+    if (current === 'appointments') return renderAppointments();
+  }
+
+  function tierBadge(r) { return `<span class="badge tier-${r.tier.key}">${r.score} · ${t(r.tier.key) || r.tier.label}</span>`; }
+
+  async function renderDashboard() {
+    const s = await api('/dashboard/stats');
+    const tiers = s.riskTiers;
+    C.innerHTML = `
+      <div class="kpis">
+        <div class="card kpi"><div class="v">${s.totalPatients}</div><div class="l" data-t="totalPatients">Total Patients</div></div>
+        <div class="card kpi"><div class="v" style="color:var(--high)">${s.highRisk}</div><div class="l" data-t="highRisk">High-Risk</div></div>
+        <div class="card kpi"><div class="v">${s.avgAdherence}%</div><div class="l" data-t="adherence">Avg Adherence</div></div>
+        <div class="card kpi"><div class="v">${s.neonatal}</div><div class="l" data-t="neonatal">Neonatal</div></div>
+        <div class="card kpi"><div class="v">${s.upcomingAppointments}</div><div class="l" data-t="appointments">Appointments</div></div>
+      </div>
+      <div class="row">
+        <div class="card grow" style="min-width:300px">
+          <h3 data-t="riskScore">Malnutrition Risk distribution</h3>
+          ${['low','moderate','high','critical'].map(k => {
+            const n = tiers[k], pct = s.totalPatients ? Math.round(n/s.totalPatients*100):0;
+            return `<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><span class="badge tier-${k}">${t(k)||k}</span><b>${n}</b></div>
+              <div style="height:8px;background:var(--surface-2);border-radius:6px;overflow:hidden;margin-top:5px"><div style="width:${pct}%;height:100%;background:var(--${k})"></div></div></div>`;
+          }).join('')}
+        </div>
+        <div class="card grow" style="min-width:300px">
+          <h3 data-t="modules">Disease Modules</h3>
+          ${Object.entries(s.diseaseBreakdown).map(([k,v]) => `<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border)"><span>${esc(k)}</span><b>${v}</b></div>`).join('')}
+        </div>
+      </div>`;
+    NC.setLang(NC.getLang());
+  }
+
+  async function renderPatients() {
+    PATIENTS = await api('/patients');
+    C.innerHTML = `
+      <div class="topbar" style="margin-bottom:14px"><div></div>
+        <button class="btn btn-primary" id="addPatientBtn">➕ <span data-t="addPatient">Add Patient</span></button></div>
+      <div id="addPatientForm"></div>
+      <div class="card"><table><thead><tr>
+      <th data-t="name">Name</th><th data-t="ageBmi">Age/BMI</th><th data-t="module">Module</th>
+      <th data-t="riskScore">Risk</th><th data-t="adherence">Adh.</th><th></th></tr></thead><tbody>
+      ${PATIENTS.map(p => `<tr data-id="${p.id}">
+        <td><b>${esc(p.name)}</b><div class="muted" style="font-size:12px">${esc(p.patientCode||'')}</div></td>
+        <td>${esc(p.ageDisplay||'-')} · ${p.bmi||'-'}</td>
+        <td>${esc(p.diseaseModule||'-')}${p.neonatal?' 👶':''}</td>
+        <td>${tierBadge(p.assessment.risk)}</td>
+        <td>${p.adherence||0}%</td>
+        <td><button class="btn btn-sm" data-t="viewPatient">View</button></td></tr>`).join('')}
+      </tbody></table></div>`;
+    NC.setLang(NC.getLang());
+    C.querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => openPatient(tr.dataset.id));
+    document.getElementById('addPatientBtn').onclick = showAddPatient;
+  }
+
+  function showAddPatient() {
+    const f = document.getElementById('addPatientForm');
+    f.innerHTML = `<div class="card" style="margin-bottom:16px">
+      <h3 data-t="addPatient">Add Patient</h3>
+      <div class="row">
+        <div class="field grow"><label data-t="name">Name</label><input id="np_name"/></div>
+        <div class="field grow"><label data-t="dob">Date of birth</label><input type="date" id="np_dob"/></div>
+        <div class="field"><label data-t="role">Gender</label><select id="np_gender"><option value="male">male</option><option value="female">female</option></select></div>
+      </div>
+      <div class="row">
+        <div class="field grow"><label data-t="height">Height (cm)</label><input type="number" id="np_h"/></div>
+        <div class="field grow"><label data-t="weight">Weight (kg)</label><input type="number" id="np_w"/></div>
+        <div class="field grow"><label data-t="diseaseModule">Disease module</label>
+          <select id="np_mod"><option value="">${t('none')}</option><option>CKD</option><option>Hepatic</option><option>Hyperlipidemia</option><option>IEM</option></select></div>
+      </div>
+      <div class="row">
+        <div class="field grow"><label>Diagnosis</label><input id="np_dx"/></div>
+        <div class="field grow"><label>Medications (comma-separated)</label><input id="np_meds" placeholder="Lisinopril, Atorvastatin"/></div>
+      </div>
+      <div class="row">
+        <div class="field grow"><label data-t="weightLoss">Weight loss %</label><input type="number" id="np_wl" value="0"/></div>
+        <div class="field grow"><label data-t="intakePct">Intake %</label><input type="number" id="np_in" value="100"/></div>
+        <div class="field grow"><label data-t="albumin">Albumin</label><input type="number" step="0.1" id="np_alb"/></div>
+        <div class="field grow"><label>eGFR</label><input type="number" id="np_egfr"/></div>
+      </div>
+      <div class="row"><button class="btn btn-primary" id="np_save" data-t="createPatient">Create patient</button>
+        <button class="btn" id="np_cancel" data-t="cancel">Cancel</button>
+        <span id="np_err" class="v-avoid" style="align-self:center;font-size:13px"></span></div>
+    </div>`;
+    NC.setLang(NC.getLang());
+    document.getElementById('np_cancel').onclick = () => f.innerHTML = '';
+    document.getElementById('np_save').onclick = async () => {
+      const body = { name: np_name.value, birthday: np_dob.value, gender: np_gender.value,
+        heightCm: np_h.value, weightKg: np_w.value, diseaseModule: np_mod.value || null,
+        diagnosis: np_dx.value, medications: np_meds.value, weightLossPct: np_wl.value,
+        intakePctOfNeeds: np_in.value, albumin: np_alb.value, egfr: np_egfr.value };
+      if (np_mod.value === 'CKD') body.ckdStage = null; // derived from eGFR
+      try { await api('/patients', { method: 'POST', body }); f.innerHTML = ''; renderPatients(); }
+      catch (e) { document.getElementById('np_err').textContent = e.message; }
+    };
+  }
+
+  async function renderAiBot() {
+    PATIENTS = await api('/patients');
+    C.innerHTML = `<div class="card">
+      <div class="row" style="gap:8px;align-items:center;margin-bottom:12px">
+        <h3 style="margin:0">🤖 <span data-t="aiBot">AI Assistant</span></h3>
+        <span class="grow"></span>
+        <select id="aiPatient" style="max-width:280px"><option value="">${t('selectPatientFirst')}</option>
+          ${PATIENTS.map(p=>`<option value="${p.id}">${esc(p.name)} — ${esc(p.diseaseModule||'-')}</option>`).join('')}</select>
+      </div>
+      <div id="aiChat" style="max-height:48vh;overflow:auto;margin-bottom:10px"></div>
+      <div class="row" style="gap:6px">
+        <input id="aiMsg" data-tph="askPhysicianAI" class="grow"/>
+        <button class="btn btn-primary" id="aiSend" data-t="send">Send</button>
+      </div>
+      <div class="row" style="gap:6px;margin-top:8px">
+        ${['malnutrition risk','interpret labs','nutrient targets','foods to avoid','draft ADIME note'].map(q=>`<button class="chip aiQuick">${q}</button>`).join('')}
+      </div>
+      <p class="disclaimer" data-t="disclaimer"></p></div>`;
+    NC.setLang(NC.getLang());
+    const chat = document.getElementById('aiChat');
+    const ask = async (text) => {
+      const v = text || document.getElementById('aiMsg').value.trim(); if (!v) return;
+      const pid = document.getElementById('aiPatient').value;
+      chat.innerHTML += `<div class="msg patient">${esc(v)}</div>`; document.getElementById('aiMsg').value='';
+      chat.scrollTop = chat.scrollHeight;
+      const r = await api('/physician-assistant', { method:'POST', body:{ message:v, patientId:pid||undefined } });
+      chat.innerHTML += `<div class="msg physician" style="max-width:90%;white-space:pre-wrap">${esc(r.reply)}${r.sources&&r.sources[0]?`<div class="src" style="font-size:11px;opacity:.7;margin-top:4px">📖 ${esc(r.sources.join(' · '))}</div>`:''}</div>`;
+      chat.scrollTop = chat.scrollHeight;
+    };
+    document.getElementById('aiSend').onclick = () => ask();
+    document.getElementById('aiMsg').addEventListener('keydown', e => { if (e.key==='Enter') ask(); });
+    C.querySelectorAll('.aiQuick').forEach(b => b.onclick = () => ask(b.textContent));
+  }
+
+  async function openPatient(id) {
+    const p = await api('/patients/' + id);
+    const r = p.assessment.risk, tg = p.assessment.targets;
+    current = 'patients'; document.getElementById('pageTitle').textContent = p.name;
+    C.innerHTML = `
+      <button class="btn btn-sm" id="back">← ${t('patients')}</button>
+      <div class="row" style="margin-top:14px">
+        <div class="card" style="min-width:230px;text-align:center">
+          ${riskGauge(r.score, r.tier.key)}
+          <div style="margin-top:8px">${tierBadge(r)}</div>
+          <p class="muted" style="font-size:13px">${esc(r.tier.action)}</p>
+          <div style="font-size:12px" class="muted">NRS-2002: <b>${r.nrs2002.score}</b> · GLIM: <b>${r.glim.diagnosed?'met':'not met'}</b> · ${t('confidence')}: ${Math.round(r.confidence*100)}%</div>
+        </div>
+        <div class="card grow" style="min-width:300px">
+          <h3>${esc(p.name)} <span class="muted" style="font-weight:400">${esc(p.ageDisplay||'')} · ${esc(p.gender||'')}</span></h3>
+          <p class="muted">${esc(p.diagnosis||'')}</p>
+          <div class="row">
+            <div class="chip">BMI ${p.bmi||'-'}</div><div class="chip">${esc(p.diseaseModule||'-')}</div>
+            ${p.ckdStage?`<div class="chip">CKD ${esc(p.ckdStage)}</div>`:''}
+            ${p.iemType?`<div class="chip">${esc(p.iemType)}</div>`:''}
+          </div>
+          <div class="kpis" style="margin-top:14px">
+            <div><div class="l" data-t="energyTarget">Energy</div><b>${tg.energyKcal} kcal</b></div>
+            <div><div class="l" data-t="proteinTarget">Protein</div><b>${tg.proteinG} g</b></div>
+            <div><div class="l" data-t="sodium">Sodium</div><b>&lt;${tg.sodiumMg} mg</b></div>
+            ${tg.potassiumMg?`<div><div class="l" data-t="potassium">Potassium</div><b>&lt;${tg.potassiumMg} mg</b></div>`:''}
+            ${tg.phosphorusMg?`<div><div class="l" data-t="phosphorus">Phosphorus</div><b>&lt;${tg.phosphorusMg} mg</b></div>`:''}
+            <div><div class="l" data-t="fluid">Fluid</div><b>${esc(tg.fluid)}</b></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h3>🔍 <span data-t="whyTitle">Why this recommendation?</span></h3>
+        ${r.factors.length? r.factors.map(f => `<div class="explain"><b>${esc(f.label)}</b> (+${f.points}) — <span class="muted">${esc(f.value)}</span></div>`).join('') : `<p class="muted">${t('noData')}</p>`}
+        ${tg.explain.map(e => `<div class="explain"><b>${t('ruleFired')}:</b> ${esc(e.rule)}<div class="src">${t('sourceGuideline')}: ${esc(e.source)} · ${esc(e.version||'')} · ${esc(e.value||'')}</div></div>`).join('')}
+        ${r.flags.length?`<div style="margin-top:8px"><b data-t="flags">High-risk flags</b>: ${r.flags.map(f=>`<span class="chip" style="border-color:var(--high);color:var(--high)">🚩 ${esc(f)}</span>`).join(' ')}</div>`:''}
+      </div>
+
+      <div class="row" style="margin-top:16px">
+        <div class="card grow" style="min-width:340px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h3 data-t="adimeNote">ADIME Note</h3>
+            <div><button class="btn btn-sm btn-primary" id="genNote" data-t="generateAdime">Generate ADIME Note</button></div>
+          </div>
+          <pre id="noteOut" style="white-space:pre-wrap;font-size:13px;font-family:inherit;background:var(--surface-2);padding:14px;border-radius:10px;max-height:340px;overflow:auto">${t('noData')}</pre>
+          <div id="noteActions"></div>
+        </div>
+        <div class="card grow" style="min-width:300px">
+          <h3 data-t="messages">Messages</h3>
+          <div id="msgs" style="max-height:240px;overflow:auto;padding:4px"></div>
+          <div class="row" style="margin-top:8px;gap:6px"><input id="msgInput" data-tph="typeMessage" class="grow"/><button class="btn btn-primary btn-sm" id="sendMsg" data-t="send">Send</button></div>
+          <button class="btn btn-sm" style="margin-top:10px" id="report">📄 <span data-t="reports">Reports</span></button>
+        </div>
+      </div>`;
+    NC.setLang(NC.getLang());
+    document.getElementById('back').onclick = renderPatients;
+    document.getElementById('genNote').onclick = async (e) => {
+      e.target.textContent = '…'; const res = await api('/patients/'+id+'/adime', { method:'POST', body:{ useLLM:true } });
+      document.getElementById('noteOut').textContent = res.note.text;
+      document.getElementById('noteActions').innerHTML = `<div style="margin-top:8px"><span class="badge tier-moderate" data-t="pendingApproval">Pending</span>
+        <button class="btn btn-sm btn-primary" id="approveBtn" data-t="approve">Approve</button> <span class="muted" style="font-size:12px">via ${res.note.generatedBy}</span></div>`;
+      e.target.textContent = t('generateAdime'); NC.setLang(NC.getLang());
+      document.getElementById('approveBtn').onclick = async (ev) => { await api('/notes/'+res.id+'/approve',{method:'POST'}); ev.target.outerHTML = `<span class="badge tier-low">✓ ${t('approved')}</span>`; };
+    };
+    document.getElementById('report').onclick = () => printReport(id);
+    loadMessages(id);
+    document.getElementById('sendMsg').onclick = async () => {
+      const v = document.getElementById('msgInput').value.trim(); if(!v) return;
+      await api('/messages/'+id, { method:'POST', body:{ body:v } }); document.getElementById('msgInput').value=''; loadMessages(id);
+    };
+  }
+  async function loadMessages(id) {
+    const m = await api('/messages/'+id);
+    document.getElementById('msgs').innerHTML = m.map(x=>`<div class="msg ${x.sender}">${esc(x.body)}</div>`).join('') || `<p class="muted">${t('noData')}</p>`;
+  }
+
+  async function renderRisk() {
+    C.innerHTML = `<div class="row">
+      <div class="card grow" style="min-width:320px">
+        <h3 data-t="clinicalInputs">Clinical inputs</h3>
+        <div class="row">
+          <div class="field grow"><label data-t="name">Name</label><input id="f_name" value="New Patient"/></div>
+          <div class="field grow"><label data-t="height">Height (cm)</label><input type="number" id="f_h" value="170"/></div>
+          <div class="field grow"><label data-t="weight">Weight (kg)</label><input type="number" id="f_w" value="55"/></div>
+        </div>
+        <div class="row">
+          <div class="field grow"><label data-t="weightLoss">Weight loss %</label><input type="number" id="f_wl" value="8"/></div>
+          <div class="field grow"><label data-t="intakePct">Intake %</label><input type="number" id="f_in" value="60"/></div>
+        </div>
+        <div class="row">
+          <div class="field grow"><label data-t="albumin">Albumin</label><input type="number" step="0.1" id="f_alb" value="3.2"/></div>
+          <div class="field grow"><label data-t="crp">CRP</label><input type="number" id="f_crp" value="7"/></div>
+          <div class="field grow"><label data-t="severity">Severity 0–3</label><input type="number" id="f_sev" value="1" min="0" max="3"/></div>
+        </div>
+        <div class="row" style="align-items:center;gap:18px;margin-bottom:12px">
+          <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="f_icu" style="width:auto"/> <span data-t="icu">ICU</span></label>
+          <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="f_sarc" style="width:auto"/> <span data-t="sarcopenia">Low muscle mass</span></label>
+        </div>
+        <button class="btn btn-primary" id="runRisk" data-t="runPrediction">Run prediction</button>
+      </div>
+      <div class="card grow" id="riskOut" style="min-width:300px"><p class="muted">${t('noData')}</p></div>
+    </div>`;
+    NC.setLang(NC.getLang());
+    document.getElementById('runRisk').onclick = async () => {
+      const body = { name:f_name.value, heightCm:f_h.value, weightKg:f_w.value, weightLossPct:f_wl.value,
+        intakePctOfNeeds:f_in.value, albumin:f_alb.value, crp:f_crp.value, diagnosisSeverity:f_sev.value,
+        icu:f_icu.checked, sarcopenia:f_sarc.checked };
+      const { risk } = await api('/risk/predict', { method:'POST', body });
+      document.getElementById('riskOut').innerHTML = `<div style="text-align:center">${riskGauge(risk.score, risk.tier.key)}
+        <div style="margin-top:6px"><span class="badge tier-${risk.tier.key}">${risk.tier.label}</span></div></div>
+        <p style="margin-top:10px">${esc(risk.explanation)}</p>
+        <b data-t="flags">Flags</b>: ${risk.flags.map(f=>`<span class="chip">🚩 ${esc(f)}</span>`).join(' ')||'—'}
+        <h4 style="margin-top:14px" data-t="riskFactors">Risk factors</h4>
+        ${risk.factors.map(f=>`<div class="explain"><b>${esc(f.label)}</b> +${f.points} <span class="muted">(${esc(f.value)})</span></div>`).join('')||`<p class="muted">${t('noData')}</p>`}
+        <div class="muted" style="font-size:12px;margin-top:8px">NRS-2002: ${risk.nrs2002.score} · GLIM: ${risk.glim.diagnosed?'met':'not met'}</div>`;
+      NC.setLang(NC.getLang());
+    };
+  }
+
+  async function renderFoods() {
+    C.innerHTML = `<div class="card">
+      <div class="row" style="gap:8px;margin-bottom:12px">
+        <input id="foodSearch" data-tph="search" class="grow"/>
+        <select id="foodPatient"><option value="">${t('screen')}…</option>${PATIENTS.map(p=>`<option value="${p.id}">${esc(p.name)} (${esc(p.diseaseModule||'-')})</option>`).join('')}</select>
+      </div>
+      <div id="foodList"></div></div>`;
+    NC.setLang(NC.getLang());
+    const load = async () => {
+      const q = document.getElementById('foodSearch').value, pid = document.getElementById('foodPatient').value;
+      const d = await api('/foods?limit=60&search='+encodeURIComponent(q)+(pid?'&patientId='+pid:''));
+      document.getElementById('foodList').innerHTML = `<table><thead><tr><th data-t="name">Food</th><th>kcal</th><th>Na</th><th>K</th><th>P</th><th>SatFat</th>${pid?`<th data-t="verdict">Verdict</th>`:''}</tr></thead><tbody>
+        ${d.foods.map(f=>{const s=f.screen; const vc=s?(s.verdict==='avoid'?'v-avoid':s.verdict==='caution'?'v-caution':'v-allow'):'';
+          return `<tr><td><b>${esc(f.name)}</b><div class="muted" style="font-size:12px">${esc(f.nameAr||'')} · ${esc(f.category)}</div></td>
+          <td>${f.kcal}</td><td>${f.sodium}</td><td>${f.potassium}</td><td>${f.phosphorus}</td><td>${f.satFat}g</td>
+          ${pid?`<td class="${vc}"><b>${s.verdict.toUpperCase()}</b>${s.violations[0]?`<div class="muted" style="font-size:11px">${esc(s.violations[0].rule)}</div>`:''}</td>`:''}</tr>`;}).join('')}
+      </tbody></table>`;
+      NC.setLang(NC.getLang());
+    };
+    document.getElementById('foodSearch').oninput = load; document.getElementById('foodPatient').onchange = load; load();
+  }
+
+  async function renderModules() {
+    MODULES = await api('/disease-modules');
+    C.innerHTML = `<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
+      ${Object.values(MODULES).map(m=>`<div class="card">
+        <h3>${esc(m.name)} <span class="muted" style="font-size:13px;font-weight:400">${esc(m.nameAr||'')}</span></h3>
+        <span class="chip">${esc(m.guideline)}</span>
+        <p class="muted" style="font-size:13px;margin-top:10px"><b>Key labs:</b> ${(m.keyLabs||[]).join(', ')}</p>
+        ${m.stages?`<p style="font-size:13px"><b>Stages:</b> ${m.stages.map(s=>s.stage).join(', ')}</p>`:''}
+        ${m.types?`<p style="font-size:13px"><b>Types:</b> ${m.types.map(x=>x.key).join(', ')}</p>`:''}
+        ${m.critical?`<span class="badge tier-critical">Critical · neonatal screening</span>`:''}
+      </div>`).join('')}</div>`;
+  }
+
+  async function renderAppointments() {
+    const a = await api('/appointments');
+    C.innerHTML = `<div class="card"><table><thead><tr><th>Patient</th><th data-t="when">When</th><th data-t="reason">Reason</th><th>Status</th></tr></thead><tbody>
+      ${a.map(x=>{const p=PATIENTS.find(p=>p.id===x.patient_id);return `<tr><td>${esc(p?p.name:x.patient_id)}</td><td>${new Date(x.when_ts).toLocaleString()}</td><td>${esc(x.reason)}</td><td><span class="badge tier-low">${esc(x.status)}</span></td></tr>`;}).join('')||`<tr><td colspan=4 class="muted">${t('noData')}</td></tr>`}
+    </tbody></table></div>`;
+    NC.setLang(NC.getLang());
+  }
+
+  async function printReport(id) {
+    const rep = await api('/patients/'+id+'/report');
+    const p = rep.patient, r = rep.assessment.risk, tg = rep.assessment.targets;
+    const w = window.open('', '_blank');
+    w.document.write(`<html><head><title>Report — ${esc(p.name)}</title>
+      <style>body{font-family:Inter,sans-serif;padding:30px;color:#1a2233;max-width:800px;margin:auto}
+      h1{color:#0d9488}.box{border:1px solid #e4e9f2;border-radius:12px;padding:16px;margin:12px 0}
+      table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #eee;text-align:left}
+      .badge{padding:3px 10px;border-radius:99px;background:#0d948822;color:#0d9488;font-weight:700}</style></head><body>
+      <h1>NutriCare AI — Clinical Nutrition Report</h1>
+      <p><b>${esc(p.name)}</b> · ${esc(p.patientCode||'')} · ${esc(p.ageDisplay||'')} · ${esc(p.gender||'')}<br/>${esc(p.diagnosis||'')}</p>
+      <div class="box"><h3>Executive Summary</h3>Malnutrition risk <span class="badge">${r.score}/100 · ${r.tier.label}</span> — ${esc(r.explanation)}</div>
+      <div class="box"><h3>Anthropometrics</h3>Weight ${p.weightKg} kg · Height ${p.heightCm} cm · BMI ${p.bmi}</div>
+      <div class="box"><h3>Nutrition Targets</h3><table>
+        <tr><td>Energy</td><td>${tg.energyKcal} kcal/day</td></tr><tr><td>Protein</td><td>${tg.proteinG} g/day</td></tr>
+        <tr><td>Sodium</td><td>&lt;${tg.sodiumMg} mg</td></tr>${tg.potassiumMg?`<tr><td>Potassium</td><td>&lt;${tg.potassiumMg} mg</td></tr>`:''}
+        ${tg.phosphorusMg?`<tr><td>Phosphorus</td><td>&lt;${tg.phosphorusMg} mg</td></tr>`:''}<tr><td>Fluid</td><td>${esc(tg.fluid)}</td></tr></table></div>
+      <div class="box"><h3>ADIME Note</h3><pre style="white-space:pre-wrap;font-family:inherit">${esc(rep.adime.text)}</pre></div>
+      <p style="color:#64748b;font-size:12px">${esc(NC.t('disclaimer'))} · Generated ${new Date().toLocaleString()}</p>
+      </body></html>`);
+    w.document.close(); setTimeout(()=>w.print(), 400);
+  }
+
+  loadAndRender();
+  </script>
+</body>
+</html>
