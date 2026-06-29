@@ -1,18 +1,21 @@
 node_modules/
-*.db
-*.db-wal
-*.db-shm
-.env
+*.log
 .DS_Store
-npm-debug.log*
-test/smoke.db*
 
-# Large presentation / document source — keep the repo lean (use Git LFS if you
-# really want these versioned). They are capstone deliverables, not app code.
-*.pptx
-*.docx
-*.dmg
-*.zip
+# database
+*.db
+*.db-shm
+*.db-wal
 
-# Archived old v1/v2/v3 sprawl (superseded by the consolidated app)
+# env
+.env
+
+# archive
 _archive/
+
+# docs
+*.docx
+*.pptx
+*.pdf
+*.xlsx
+``
