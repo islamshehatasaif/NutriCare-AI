@@ -19,3 +19,5 @@ _archive/
 *.pdf
 *.xlsx
 ``
+# local tooling
+.claude/
