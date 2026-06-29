@@ -23,6 +23,7 @@ const { DISEASE_MODULES, ckdStageFromEgfr } = require('./src/data/diseaseModules
 const clinical = require('./src/rules/clinical');
 const { buildProfile, screenFood, screenMeal } = require('./src/rules/restrictionFilter');
 const { buildNote } = require('./src/rules/adime');
+const { computeAdherence } = require('./src/rules/adherence');
 const { analyze: analyzeInteractions } = require('./src/data/interactions');
 
 const app = express();
@@ -58,6 +59,11 @@ function enrich(row) {
     weightLossPct: row.weight_loss_pct, intakePctOfNeeds: row.intake_pct,
     diagnosisSeverity: row.diagnosis_severity, icu: !!row.icu, sarcopenia: !!row.sarcopenia,
     adherence: row.adherence, neonatal: !!row.neonatal, updatedAt: row.updated_at,
+    // lifestyle / clinical pillars
+    activityLevel: row.activity_level, dietType: row.diet_type, sleepHours: row.sleep_hours,
+    waterGoalMl: row.water_goal_ml, exerciseGoalMin: row.exercise_goal_min,
+    systolic: row.systolic, diastolic: row.diastolic, bloodSugar: row.blood_sugar,
+    smoking: row.smoking, alcohol: row.alcohol, stressLevel: row.stress_level,
     age: age ? age.years : null, ageDisplay: age ? age.display : null, ageBand: age ? age.band : null,
   };
   p.bmi = clinical.bmi(p.weightKg, p.heightCm);
@@ -70,7 +76,8 @@ function assess(p) {
   const risk = clinical.malnutritionRisk(p);
   const targets = clinical.nutrientTargets(p);
   const profile = buildProfile(p);
-  return { risk, targets, restrictionProfile: profile };
+  const recommendations = clinical.personalizedRecommendations(p);
+  return { risk, targets, restrictionProfile: profile, recommendations };
 }
 
 function getPatientRow(id) { return db.prepare('SELECT * FROM patients WHERE id = ?').get(id); }
@@ -153,6 +160,10 @@ const PATIENT_FIELDS = {
   phosphorus: 'phosphorus', albumin: 'albumin', crp: 'crp', hba1c: 'hba1c', ldl: 'ldl',
   weightLossPct: 'weight_loss_pct', intakePctOfNeeds: 'intake_pct', diagnosisSeverity: 'diagnosis_severity',
   icu: 'icu', sarcopenia: 'sarcopenia', adherence: 'adherence', phone: 'phone',
+  // lifestyle / clinical pillars
+  activityLevel: 'activity_level', dietType: 'diet_type', sleepHours: 'sleep_hours',
+  waterGoalMl: 'water_goal_ml', exerciseGoalMin: 'exercise_goal_min', systolic: 'systolic',
+  diastolic: 'diastolic', bloodSugar: 'blood_sugar', smoking: 'smoking', alcohol: 'alcohol', stressLevel: 'stress_level',
 };
 app.put('/api/patients/:id', auth, (req, res) => {
   const row = getPatientRow(req.params.id);
@@ -183,19 +194,41 @@ app.post('/api/patients', auth, requireRole('physician', 'administrator'), (req,
     (id, name, patient_code, birthday, gender, nationality, phone, height_cm, weight_kg,
      disease_module, ckd_stage, iem_type, hepatic_subtype, lipid_risk, diagnosis, chronic_diseases,
      medications, allergies, family_history, egfr, potassium, phosphorus, albumin, crp, hba1c, ldl,
-     weight_loss_pct, intake_pct, diagnosis_severity, adherence, neonatal, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+     weight_loss_pct, intake_pct, diagnosis_severity, adherence, neonatal,
+     activity_level, diet_type, sleep_hours, water_goal_ml, exercise_goal_min,
+     systolic, diastolic, blood_sugar, smoking, alcohol, stress_level, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
     .run(id, b.name, 'NC-' + Date.now().toString().slice(-5), b.birthday, b.gender, b.nationality, b.phone,
       num(b.heightCm), num(b.weightKg), b.diseaseModule || null, b.ckdStage || null, b.iemType || null,
       b.hepaticSubtype || null, b.lipidRisk || null, b.diagnosis || null, b.chronicDiseases || null,
       b.medications || null, b.allergies || null, b.familyHistory || null,
       num(b.egfr), num(b.potassium), num(b.phosphorus), num(b.albumin), num(b.crp), num(b.hba1c), num(b.ldl),
       num(b.weightLossPct) || 0, b.intakePctOfNeeds != null ? num(b.intakePctOfNeeds) : 100,
-      num(b.diagnosisSeverity) || 0, num(b.adherence) || 80, (age && age.totalDays < 28) ? 1 : 0, new Date().toISOString());
+      num(b.diagnosisSeverity) || 0, num(b.adherence) || 80, (age && age.totalDays < 28) ? 1 : 0,
+      b.activityLevel || null, b.dietType || null, num(b.sleepHours), num(b.waterGoalMl) || 2000,
+      num(b.exerciseGoalMin) || 30, num(b.systolic), num(b.diastolic), num(b.bloodSugar),
+      b.smoking || null, b.alcohol || null, num(b.stressLevel), new Date().toISOString());
   const p = enrich(getPatientRow(id));
   audit(req.user.userId, 'create-patient', 'patient', { id, name: b.name });
   broadcast('patient-created', { patient: p });
   res.json({ ok: true, patient: p, assessment: assess(p) });
+});
+
+// Delete a patient (and their dependent records)
+app.delete('/api/patients/:id', auth, requireRole('physician', 'administrator'), (req, res) => {
+  const row = getPatientRow(req.params.id);
+  if (!row) return res.status(404).json({ error: 'Patient not found' });
+  const tx = db.transaction((pid) => {
+    for (const tbl of ['assessments', 'doctor_notes', 'exercise_logs', 'water_logs', 'food_logs', 'appointments', 'messages', 'ai_notes']) {
+      db.prepare(`DELETE FROM ${tbl} WHERE patient_id = ?`).run(pid);
+    }
+    db.prepare('DELETE FROM patients WHERE id = ?').run(pid);
+    if (row.user_id) db.prepare('DELETE FROM users WHERE id = ?').run(row.user_id);
+  });
+  tx(req.params.id);
+  audit(req.user.userId, 'delete-patient', 'patient', { id: req.params.id, name: row.name });
+  broadcast('patient-deleted', { patientId: req.params.id });
+  res.json({ ok: true });
 });
 
 // ════════════════ RISK PREDICTION (manual input, no DB write) ════════════════
@@ -211,8 +244,138 @@ app.post('/api/risk/predict', auth, (req, res) => {
   };
   const risk = clinical.malnutritionRisk(p);
   const targets = clinical.nutrientTargets(p);
+  const recommendations = clinical.personalizedRecommendations(p);
   audit(req.user.userId, 'risk-predict', 'risk', { name: p.name, score: risk.score });
-  res.json({ risk, targets, input: p });
+  res.json({ risk, targets, recommendations, input: p });
+});
+
+// ════════════════ ASSESSMENT HISTORY (save / list / delete / export) ════════════════
+app.post('/api/patients/:id/assessment', auth, (req, res) => {
+  const p = enrich(getPatientRow(req.params.id));
+  if (!p) return res.status(404).json({ error: 'Patient not found' });
+  const a = assess(p);
+  const id = uid('asmt');
+  const ts = new Date().toISOString();
+  db.prepare('INSERT INTO assessments (id, patient_id, score, tier, bmi, payload, created_by, ts) VALUES (?,?,?,?,?,?,?,?)')
+    .run(id, p.id, a.risk.score, a.risk.tier.key, p.bmi, JSON.stringify({ risk: a.risk, targets: a.targets, recommendations: a.recommendations, snapshot: { weightKg: p.weightKg, heightCm: p.heightCm, albumin: p.albumin, crp: p.crp } }), req.user.userId, ts);
+  audit(req.user.userId, 'save-assessment', 'assessment', { patient: p.id, score: a.risk.score });
+  broadcast('assessment-saved', { patientId: p.id, id });
+  res.json({ ok: true, id, ts, assessment: a });
+});
+app.get('/api/patients/:id/assessments', auth, (req, res) => {
+  const rows = db.prepare('SELECT id, score, tier, bmi, payload, ts FROM assessments WHERE patient_id = ? ORDER BY ts DESC').all(req.params.id);
+  res.json(rows.map(r => ({ id: r.id, score: r.score, tier: r.tier, bmi: r.bmi, ts: r.ts, ...JSON.parse(r.payload || '{}') })));
+});
+app.delete('/api/assessments/:aid', auth, requireRole('physician', 'administrator'), (req, res) => {
+  const r = db.prepare('DELETE FROM assessments WHERE id = ?').run(req.params.aid);
+  audit(req.user.userId, 'delete-assessment', 'assessment', req.params.aid);
+  res.json({ ok: true, deleted: r.changes });
+});
+
+// ════════════════ DOCTOR NOTES ════════════════
+app.get('/api/patients/:id/doctor-notes', auth, (req, res) => {
+  res.json(db.prepare('SELECT * FROM doctor_notes WHERE patient_id = ? ORDER BY ts DESC').all(req.params.id));
+});
+app.post('/api/patients/:id/doctor-notes', auth, requireRole('physician', 'administrator'), (req, res) => {
+  if (!getPatientRow(req.params.id)) return res.status(404).json({ error: 'Patient not found' });
+  if (!req.body.body || !req.body.body.trim()) return res.status(400).json({ error: 'Note text required' });
+  const id = uid('dn');
+  const user = db.prepare('SELECT name FROM users WHERE id = ?').get(req.user.userId);
+  db.prepare('INSERT INTO doctor_notes (id, patient_id, author, body, ts) VALUES (?,?,?,?,?)')
+    .run(id, req.params.id, user ? user.name : req.user.userId, req.body.body.trim(), new Date().toISOString());
+  audit(req.user.userId, 'add-note', 'doctor_note', req.params.id);
+  res.json({ ok: true, note: db.prepare('SELECT * FROM doctor_notes WHERE id = ?').get(id) });
+});
+app.delete('/api/doctor-notes/:nid', auth, requireRole('physician', 'administrator'), (req, res) => {
+  const r = db.prepare('DELETE FROM doctor_notes WHERE id = ?').run(req.params.nid);
+  res.json({ ok: true, deleted: r.changes });
+});
+
+// ════════════════ FOLLOW-UP STATUS ════════════════
+app.patch('/api/appointments/:id', auth, requireRole('physician', 'administrator'), (req, res) => {
+  const status = req.body.status;
+  if (!['scheduled', 'completed', 'cancelled'].includes(status)) return res.status(400).json({ error: 'Invalid status' });
+  db.prepare('UPDATE appointments SET status = ? WHERE id = ?').run(status, req.params.id);
+  audit(req.user.userId, 'update-appointment', 'appointment', { id: req.params.id, status });
+  broadcast('appointment-updated', { id: req.params.id, status });
+  res.json({ ok: true });
+});
+
+// ════════════════ HEALTH ADHERENCE CALCULATOR ════════════════
+function startOfTodayIso() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString(); }
+
+function gatherAdherenceInputs(p) {
+  const start = startOfTodayIso();
+  const foodLogsToday = db.prepare('SELECT * FROM food_logs WHERE patient_id=? AND ts>=?').all(p.id, start);
+  const minutesToday = db.prepare('SELECT COALESCE(SUM(duration),0) m FROM exercise_logs WHERE patient_id=? AND ts>=?').get(p.id, start).m;
+  const waterMl = db.prepare('SELECT COALESCE(SUM(volume_ml),0) v FROM water_logs WHERE patient_id=? AND ts>=?').get(p.id, start).v;
+  const dayAgo = new Date(Date.now() - 86400000).toISOString();
+  const medRows = db.prepare('SELECT * FROM medication_logs WHERE patient_id=? AND ts>=?').all(p.id, dayAgo);
+  const meds = (p.medications || '').split(',').map(s => s.trim()).filter(Boolean);
+  const targets = clinical.nutrientTargets(p);
+  return {
+    patient: p, targetKcal: targets.energyKcal, sodiumLimitMg: targets.sodiumMg,
+    foodLogsToday, minutesToday, exerciseGoalMin: p.exerciseGoalMin || 30,
+    waterMl, waterGoalMl: p.waterGoalMl || 2000, sleepHours: p.sleepHours, stressLevel: p.stressLevel,
+    medScheduled: medRows.length, medTaken: medRows.filter(m => m.taken).length, hasMeds: meds.length > 0,
+    isNew: foodLogsToday.length === 0 && minutesToday === 0 && waterMl === 0 && medRows.length === 0,
+  };
+}
+
+// Patient logs that a medication dose was taken (real medication-adherence data)
+app.post('/api/patients/:id/medication-log', auth, (req, res) => {
+  if (!getPatientRow(req.params.id)) return res.status(404).json({ error: 'Patient not found' });
+  const ts = new Date().toISOString();
+  const id = uid('med');
+  db.prepare('INSERT INTO medication_logs (id, patient_id, drug, scheduled_ts, taken, taken_ts, ts) VALUES (?,?,?,?,1,?,?)')
+    .run(id, req.params.id, req.body.drug || 'medication', ts, ts, ts);
+  broadcast('patient-activity', { patientId: req.params.id, table: 'medication_logs' });
+  res.json({ ok: true, id });
+});
+
+// Calculate adherence: compute, persist to history, update patient, notify physicians
+app.post('/api/patients/:id/adherence', auth, (req, res) => {
+  const p = enrich(getPatientRow(req.params.id));
+  if (!p) return res.status(404).json({ error: 'Patient not found' });
+  const result = computeAdherence(gatherAdherenceInputs(p));
+  const id = uid('adh'); const ts = new Date().toISOString();
+  db.prepare('INSERT INTO adherence_scores (id, patient_id, overall, food, exercise, medication, lifestyle, category, breakdown, ts) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .run(id, p.id, result.overall, result.food, result.exercise, result.medication, result.lifestyle, result.category, JSON.stringify(result.breakdown), ts);
+  db.prepare('UPDATE patients SET adherence = ? WHERE id = ?').run(result.overall, p.id);
+  // Physician notification + risk flag on low adherence
+  db.prepare('INSERT INTO notifications (id, audience, patient_id, type, body, read, ts) VALUES (?,?,?,?,?,0,?)')
+    .run(uid('ntf'), 'physician', p.id, 'adherence', `New adherence report — ${p.name}: ${result.overall}% (${result.category})${result.riskFlag ? ' ⚠ LOW' : ''}`, ts);
+  audit(req.user.userId, 'calculate-adherence', 'adherence', { patient: p.id, score: result.overall });
+  broadcast('adherence-updated', { patientId: p.id, overall: result.overall, category: result.category, riskFlag: result.riskFlag, ts });
+  broadcast('notification', { audience: 'physician', patientId: p.id });
+  res.json({ ok: true, id, ts, result });
+});
+
+app.get('/api/patients/:id/adherence/history', auth, (req, res) => {
+  const rows = db.prepare('SELECT * FROM adherence_scores WHERE patient_id=? ORDER BY ts ASC').all(req.params.id);
+  res.json(rows.map(r => ({ ...r, breakdown: JSON.parse(r.breakdown || '{}') })));
+});
+
+// Doctor view: adherence ranking + non-compliant patients
+app.get('/api/dashboard/adherence', auth, requireRole('physician', 'administrator'), (_req, res) => {
+  const patients = db.prepare('SELECT * FROM patients').all().map(enrich);
+  const list = patients.map(p => {
+    const latest = db.prepare('SELECT overall, category, ts FROM adherence_scores WHERE patient_id=? ORDER BY ts DESC LIMIT 1').get(p.id);
+    const prev = db.prepare('SELECT overall FROM adherence_scores WHERE patient_id=? ORDER BY ts DESC LIMIT 1 OFFSET 1').get(p.id);
+    const score = latest ? latest.overall : (p.adherence || 0);
+    return { id: p.id, name: p.name, module: p.diseaseModule, score, category: latest ? latest.category : (score > 75 ? 'High' : score >= 50 ? 'Medium' : 'Low'), trend: prev ? score - prev.overall : 0, lastTs: latest ? latest.ts : null };
+  }).sort((a, b) => a.score - b.score);
+  res.json({ ranking: list, nonCompliant: list.filter(x => x.score < 50), avg: list.length ? Math.round(list.reduce((s, x) => s + x.score, 0) / list.length) : 0 });
+});
+
+// Notifications (physician)
+app.get('/api/notifications', auth, (req, res) => {
+  const aud = req.user.role === 'patient' ? 'patient' : 'physician';
+  res.json(db.prepare('SELECT * FROM notifications WHERE audience=? ORDER BY ts DESC LIMIT 30').all(aud));
+});
+app.post('/api/notifications/:id/read', auth, (req, res) => {
+  db.prepare('UPDATE notifications SET read=1 WHERE id=?').run(req.params.id);
+  res.json({ ok: true });
 });
 
 // ════════════════ FOOD DB + RESTRICTION FILTER ════════════════

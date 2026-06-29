@@ -34,6 +34,22 @@
       carbs: 'Carbs', fat: 'Fat', fiber: 'Fiber', satFatLbl: 'Saturated fat', askPhysicianAI: 'Ask: risk, labs, targets, foods, ADIME…',
       selectPatientFirst: 'Select a patient first',
       low: 'Low', moderate: 'Moderate', high: 'High', critical: 'Critical', medsTab: 'Meds',
+      allRisk: 'All risk levels', exportCsv: 'Export CSV', deleteConfirm: 'Delete', deleted: 'Deleted',
+      required: 'Required', fixErrors: 'Please fix the errors', saved: 'Saved', createdPatient: 'Patient created',
+      doctorNotes: 'Doctor Notes', addNote: 'Add note', scheduleFollowup: 'Schedule follow-up', markComplete: 'Mark complete',
+      assessmentHistory: 'Assessment History', saveAssessment: 'Save assessment', runAnalysis: 'Run AI analysis',
+      recommendations: 'Recommendations', completed: 'Completed', noteAdded: 'Note added', assessmentSaved: 'Assessment saved',
+      followupScheduled: 'Follow-up scheduled', back: 'Back', exportReport: 'Export', analyzing: 'Analyzing…',
+      adherenceTab: 'Score', adherenceTitle: 'Health Adherence', adherenceSub: 'Weighted score from food, exercise, medication & lifestyle.',
+      calcAdherence: 'Calculate Adherence', trend: 'Adherence Trend', dataPoints: 'points', latest: 'latest', previous: 'previous',
+      nutritionAdh: 'Nutrition', exerciseAdh: 'Exercise', medicationAdh: 'Medication', lifestyleAdh: 'Lifestyle',
+      aiInsights: 'AI Insights', recalculate: 'Recalculate', viewHistory: 'History', compare: 'Compare',
+      sendDoctor: 'Send to doctor', adherenceCalculated: 'Adherence calculated', sentToDoctor: 'Sent to doctor',
+      improving: 'Improving vs previous', declining: 'Declining vs previous', reportExported: 'Report exported',
+      adherence: 'Adherence', nonCompliant: 'Non-compliant patients', ranking: 'Adherence ranking', notifications: 'Notifications',
+      activityLevel: 'Activity level', dietType: 'Diet type', sleepHours: 'Sleep (hrs)', waterGoal: 'Water goal (ml)',
+      bloodPressure: 'Blood pressure', bloodSugar: 'Blood sugar', smoking: 'Smoking', alcohol: 'Alcohol', stress: 'Stress (0–10)',
+      lifestylePillars: 'Lifestyle & vitals',
     },
     ar: {
       appName: 'نيوتريكير', tagline: 'تغذية سريرية وحياتية — بإشراف طبي، آمنة، ثنائية اللغة',
@@ -67,6 +83,22 @@
       carbs: 'الكربوهيدرات', fat: 'الدهون', fiber: 'الألياف', satFatLbl: 'الدهون المشبعة', askPhysicianAI: 'اسأل: الخطر، التحاليل، الأهداف، الأطعمة، ADIME…',
       selectPatientFirst: 'اختر مريضاً أولاً',
       low: 'منخفض', moderate: 'متوسط', high: 'مرتفع', critical: 'حرج', medsTab: 'دواء',
+      allRisk: 'كل مستويات الخطر', exportCsv: 'تصدير CSV', deleteConfirm: 'حذف', deleted: 'تم الحذف',
+      required: 'مطلوب', fixErrors: 'يرجى تصحيح الأخطاء', saved: 'تم الحفظ', createdPatient: 'تم إنشاء المريض',
+      doctorNotes: 'ملاحظات الطبيب', addNote: 'إضافة ملاحظة', scheduleFollowup: 'حجز متابعة', markComplete: 'تحديد كمكتمل',
+      assessmentHistory: 'سجل التقييمات', saveAssessment: 'حفظ التقييم', runAnalysis: 'تشغيل تحليل الذكاء',
+      recommendations: 'التوصيات', completed: 'مكتمل', noteAdded: 'تمت إضافة الملاحظة', assessmentSaved: 'تم حفظ التقييم',
+      followupScheduled: 'تم حجز المتابعة', back: 'رجوع', exportReport: 'تصدير', analyzing: 'جارٍ التحليل…',
+      adherenceTab: 'الالتزام', adherenceTitle: 'التزام الصحة', adherenceSub: 'درجة مرجّحة من الطعام والتمارين والدواء ونمط الحياة.',
+      calcAdherence: 'احسب الالتزام', trend: 'اتجاه الالتزام', dataPoints: 'نقاط', latest: 'الأحدث', previous: 'السابق',
+      nutritionAdh: 'التغذية', exerciseAdh: 'التمارين', medicationAdh: 'الدواء', lifestyleAdh: 'نمط الحياة',
+      aiInsights: 'رؤى الذكاء الاصطناعي', recalculate: 'إعادة الحساب', viewHistory: 'السجل', compare: 'مقارنة',
+      sendDoctor: 'إرسال للطبيب', adherenceCalculated: 'تم حساب الالتزام', sentToDoctor: 'تم الإرسال للطبيب',
+      improving: 'تحسّن عن السابق', declining: 'تراجع عن السابق', reportExported: 'تم تصدير التقرير',
+      adherence: 'الالتزام', nonCompliant: 'مرضى غير ملتزمين', ranking: 'ترتيب الالتزام', notifications: 'الإشعارات',
+      activityLevel: 'مستوى النشاط', dietType: 'نوع الحمية', sleepHours: 'النوم (ساعات)', waterGoal: 'هدف الماء (مل)',
+      bloodPressure: 'ضغط الدم', bloodSugar: 'سكر الدم', smoking: 'التدخين', alcohol: 'الكحول', stress: 'التوتر (٠-١٠)',
+      lifestylePillars: 'نمط الحياة والعلامات الحيوية',
     },
   };
   let lang = localStorage.getItem('nc_lang') || 'en';
@@ -122,6 +154,90 @@
         stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}"/>
       </svg><div class="num" style="color:${col}">${score}</div></div>`;
   }
+  // ── Toast notifications ───────────────────────────────────────────
+  function toast(msg, type = 'info', ms = 3200) {
+    let host = document.getElementById('nc-toasts');
+    if (!host) { host = document.createElement('div'); host.id = 'nc-toasts'; document.body.appendChild(host); }
+    const el = document.createElement('div');
+    el.className = `nc-toast nc-toast-${type}`;
+    const icon = type === 'success' ? '✓' : type === 'error' ? '⚠' : type === 'warn' ? '⚠' : 'ℹ';
+    el.innerHTML = `<span class="nc-toast-icon">${icon}</span><span>${esc(msg)}</span>`;
+    host.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('show'));
+    setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 250); }, ms);
+  }
+
+  // ── Modal (Escape / click-outside / focus management) ─────────────
+  function modal(innerHtml, { title = '', onClose } = {}) {
+    const prevFocus = document.activeElement;
+    const back = document.createElement('div');
+    back.className = 'nc-modal-back';
+    back.innerHTML = `<div class="nc-modal card" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="nc-modal-head"><h3 style="margin:0">${esc(title)}</h3><button class="btn btn-sm btn-ghost nc-modal-x" aria-label="Close">✕</button></div>
+      <div class="nc-modal-body">${innerHtml}</div></div>`;
+    document.body.appendChild(back);
+    requestAnimationFrame(() => back.classList.add('show'));
+    const close = () => {
+      back.classList.remove('show');
+      setTimeout(() => back.remove(), 200);
+      document.removeEventListener('keydown', onKey);
+      if (prevFocus && prevFocus.focus) prevFocus.focus();
+      if (onClose) onClose();
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') close();
+      if (e.key === 'Tab') { // simple focus trap
+        const f = back.querySelectorAll('input,select,textarea,button,[tabindex]');
+        if (!f.length) return;
+        const first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    };
+    back.addEventListener('mousedown', (e) => { if (e.target === back) close(); });
+    back.querySelector('.nc-modal-x').onclick = close;
+    document.addEventListener('keydown', onKey);
+    const firstField = back.querySelector('input,select,textarea,button:not(.nc-modal-x)');
+    if (firstField) setTimeout(() => firstField.focus(), 50);
+    return { close, root: back, body: back.querySelector('.nc-modal-body') };
+  }
+
+  // ── Confirm dialog (returns a promise<boolean>) ───────────────────
+  function confirmDialog(message, { title = 'Confirm', danger = true } = {}) {
+    return new Promise((resolve) => {
+      const m = modal(`<p>${esc(message)}</p>
+        <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px">
+          <button class="btn nc-cancel" data-t="cancel">Cancel</button>
+          <button class="btn ${danger ? 'btn-danger' : 'btn-primary'} nc-ok">Confirm</button>
+        </div>`, { title, onClose: () => resolve(false) });
+      m.body.querySelector('.nc-cancel').onclick = () => { m.close(); resolve(false); };
+      m.body.querySelector('.nc-ok').onclick = () => { m.root.remove(); resolve(true); };
+      setLang(lang);
+    });
+  }
+
+  // ── Button loading state wrapper ──────────────────────────────────
+  async function withLoading(btn, fn) {
+    if (!btn) return fn();
+    const orig = btn.innerHTML; btn.disabled = true; btn.dataset.loading = '1';
+    btn.innerHTML = `<span class="nc-spin"></span> ${orig}`;
+    try { return await fn(); }
+    finally { btn.disabled = false; delete btn.dataset.loading; btn.innerHTML = orig; }
+  }
+
+  // ── CSV export ────────────────────────────────────────────────────
+  function exportCSV(filename, rows) {
+    if (!rows || !rows.length) { toast('Nothing to export', 'warn'); return; }
+    const headers = Object.keys(rows[0]);
+    const escc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csv = [headers.join(','), ...rows.map(r => headers.map(h => escc(r[h])).join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+    URL.revokeObjectURL(a.href);
+    toast('CSV exported', 'success');
+  }
+
   function connectSocket(onEvent) {
     if (!window.io) return null;
     const s = window.io();
@@ -130,7 +246,7 @@
     return s;
   }
 
-  window.NC = { t, setLang, getLang: () => lang, applyTheme, toggleTheme, api, token, user, setAuth, logout, requireAuth, esc, riskGauge, connectSocket, STR };
+  window.NC = { t, setLang, getLang: () => lang, applyTheme, toggleTheme, api, token, user, setAuth, logout, requireAuth, esc, riskGauge, connectSocket, toast, modal, confirmDialog, withLoading, exportCSV, STR };
   applyTheme();
   document.addEventListener('DOMContentLoaded', () => setLang(lang));
 })();

@@ -245,7 +245,55 @@ function buildRiskNarrative(score, tier, factors, flags) {
     `Recommended action: ${tier.action}.`;
 }
 
+/**
+ * Personalized, data-driven recommendations (deterministic — derived from the
+ * patient's own values, never random). Returns an ordered list of strings.
+ */
+function personalizedRecommendations(p) {
+  const recs = [];
+  const risk = malnutritionRisk(p);
+  const t = nutrientTargets(p);
+  const b = bmi(p.weightKg, p.heightCm);
+
+  // Risk-tier driven
+  if (risk.tier.key === 'critical' || risk.tier.key === 'high') {
+    recs.push(`High malnutrition risk (${risk.score}/100): start nutrition support and ${risk.tier.action.toLowerCase()}.`);
+    recs.push(`Aim for ${t.energyKcal} kcal and ${t.proteinG} g protein/day; consider oral nutritional supplements between meals.`);
+  } else if (risk.tier.key === 'moderate') {
+    recs.push(`Moderate risk (${risk.score}/100): dietitian review within 48 h and re-screen in 1 week.`);
+  } else {
+    recs.push(`Low malnutrition risk (${risk.score}/100): maintain current intake and routine monitoring.`);
+  }
+
+  // Intake / weight loss
+  if (p.intakePctOfNeeds != null && p.intakePctOfNeeds < 75) recs.push(`Intake is only ${p.intakePctOfNeeds}% of needs — fortify meals and add energy-dense snacks.`);
+  if (p.weightLossPct >= 5) recs.push(`Unintentional weight loss ${p.weightLossPct}% — track weight twice weekly.`);
+
+  // Module specific
+  if (p.diseaseModule === 'CKD') {
+    if (t.potassiumMg) recs.push(`Keep potassium < ${t.potassiumMg} mg/day — limit bananas, oranges, potatoes, dates.`);
+    if (t.phosphorusMg) recs.push(`Keep phosphorus < ${t.phosphorusMg} mg/day and take phosphate binders with meals.`);
+    if (p.potassium != null && p.potassium > 5.0) recs.push(`Serum K⁺ ${p.potassium} mmol/L is high — strict potassium restriction and review medications.`);
+  } else if (p.diseaseModule === 'Hepatic') {
+    recs.push(`Do NOT restrict protein (target ${t.proteinG} g/day); favour vegetable/BCAA protein and a late-evening snack.`);
+    recs.push(`Limit sodium to < ${t.sodiumMg} mg/day to manage ascites.`);
+  } else if (p.diseaseModule === 'Hyperlipidemia') {
+    recs.push(`Keep saturated fat < ${t.satFatG} g/day; replace with olive oil, nuts and oily fish.`);
+    if (p.ldl != null && p.ldl > 100) recs.push(`LDL ${p.ldl} mg/dL is above optimal — increase soluble fibre to ${t.fiberG} g/day.`);
+  } else if (p.diseaseModule === 'IEM') {
+    recs.push(`Maintain the prescribed ${p.iemType || 'metabolic'} diet and special formula; never miss feeds.`);
+  }
+
+  // Anthropometric
+  if (b != null && b < 18.5) recs.push(`BMI ${b} is underweight — prioritise weight gain with energy-dense foods.`);
+  else if (b != null && b >= 30) recs.push(`BMI ${b} is in the obese range — gradual weight loss via portion control and activity.`);
+
+  if (p.ageBand === 'neonate' || p.ageBand === 'infant') recs.push(`Monitor growth on WHO charts (weight/length-for-age) at every visit.`);
+
+  return recs;
+}
+
 module.exports = {
   calculateAge, bmi, bmiCategory, idealBodyWeight,
-  nutrientTargets, malnutritionRisk,
+  nutrientTargets, malnutritionRisk, personalizedRecommendations,
 };

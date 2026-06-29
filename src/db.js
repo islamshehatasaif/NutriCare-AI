@@ -60,7 +60,43 @@ function init() {
       id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT, action TEXT,
       entity TEXT, detail TEXT, ts TEXT
     );
+    CREATE TABLE IF NOT EXISTS assessments (
+      id TEXT PRIMARY KEY, patient_id TEXT, score INTEGER, tier TEXT,
+      bmi REAL, payload TEXT, created_by TEXT, ts TEXT
+    );
+    CREATE TABLE IF NOT EXISTS doctor_notes (
+      id TEXT PRIMARY KEY, patient_id TEXT, author TEXT, body TEXT, ts TEXT
+    );
+    CREATE TABLE IF NOT EXISTS medication_logs (
+      id TEXT PRIMARY KEY, patient_id TEXT, drug TEXT, scheduled_ts TEXT,
+      taken INTEGER DEFAULT 0, taken_ts TEXT, ts TEXT
+    );
+    CREATE TABLE IF NOT EXISTS adherence_scores (
+      id TEXT PRIMARY KEY, patient_id TEXT, overall INTEGER, food INTEGER,
+      exercise INTEGER, medication INTEGER, lifestyle INTEGER, category TEXT,
+      breakdown TEXT, ts TEXT
+    );
+    CREATE TABLE IF NOT EXISTS notifications (
+      id TEXT PRIMARY KEY, audience TEXT, patient_id TEXT, type TEXT, body TEXT,
+      read INTEGER DEFAULT 0, ts TEXT
+    );
   `);
+  migratePatientPillars();
+}
+
+// Add the lifestyle/clinical "pillar" columns to an existing patients table
+// without wiping data (SQLite has no ADD COLUMN IF NOT EXISTS).
+function migratePatientPillars() {
+  const cols = new Set(db.prepare('PRAGMA table_info(patients)').all().map(c => c.name));
+  const add = [
+    ['activity_level', 'TEXT'], ['diet_type', 'TEXT'], ['sleep_hours', 'REAL'],
+    ['water_goal_ml', 'INTEGER DEFAULT 2000'], ['exercise_goal_min', 'INTEGER DEFAULT 30'],
+    ['systolic', 'INTEGER'], ['diastolic', 'INTEGER'], ['blood_sugar', 'REAL'],
+    ['smoking', 'TEXT'], ['alcohol', 'TEXT'], ['stress_level', 'INTEGER'],
+  ];
+  for (const [name, type] of add) {
+    if (!cols.has(name)) db.exec(`ALTER TABLE patients ADD COLUMN ${name} ${type}`);
+  }
 }
 
 function audit(actor, action, entity, detail = '') {
@@ -141,7 +177,56 @@ function seed() {
   audit('system', 'seed', 'database', `seeded ${users.length} users, ${patients.length} patients`);
 }
 
+// Backfill lifestyle pillars + medication/adherence demo data (idempotent —
+// runs for any seeded patient missing it, so it also enriches an existing DB
+// without wiping user data).
+function seedDemoExtras() {
+  const pillars = {
+    'patient-1': { activity_level: 'light', diet_type: 'Renal-friendly', sleep_hours: 6.5, water_goal_ml: 1500, exercise_goal_min: 30, systolic: 138, diastolic: 86, blood_sugar: 105, smoking: 'former', alcohol: 'none', stress_level: 6 },
+    'patient-2': { activity_level: 'sedentary', diet_type: 'Low-sodium', sleep_hours: 5.5, water_goal_ml: 1500, exercise_goal_min: 20, systolic: 105, diastolic: 70, blood_sugar: 92, smoking: 'never', alcohol: 'none', stress_level: 7 },
+    'patient-3': { activity_level: 'sedentary', diet_type: 'Renal + diabetic', sleep_hours: 6, water_goal_ml: 1500, exercise_goal_min: 20, systolic: 145, diastolic: 90, blood_sugar: 168, smoking: 'never', alcohol: 'none', stress_level: 5 },
+    'patient-4': { activity_level: 'moderate', diet_type: 'Heart-healthy', sleep_hours: 7.5, water_goal_ml: 2500, exercise_goal_min: 40, systolic: 128, diastolic: 82, blood_sugar: 98, smoking: 'never', alcohol: 'occasional', stress_level: 3 },
+    'patient-6': { activity_level: 'active', diet_type: 'Balanced', sleep_hours: 7, water_goal_ml: 2500, exercise_goal_min: 45, systolic: 134, diastolic: 84, blood_sugar: 101, smoking: 'former', alcohol: 'occasional', stress_level: 4 },
+    'patient-9': { activity_level: 'sedentary', diet_type: 'Weight-loss', sleep_hours: 6, water_goal_ml: 2500, exercise_goal_min: 30, systolic: 142, diastolic: 92, blood_sugar: 110, smoking: 'current', alcohol: 'regular', stress_level: 6 },
+  };
+  const setPillars = db.prepare(`UPDATE patients SET activity_level=@activity_level, diet_type=@diet_type,
+    sleep_hours=@sleep_hours, water_goal_ml=@water_goal_ml, exercise_goal_min=@exercise_goal_min,
+    systolic=@systolic, diastolic=@diastolic, blood_sugar=@blood_sugar, smoking=@smoking,
+    alcohol=@alcohol, stress_level=@stress_level WHERE id=@id AND activity_level IS NULL`);
+  for (const [id, v] of Object.entries(pillars)) setPillars.run({ id, ...v });
+
+  // Adherence history (last 7 days) for seeded patients that have none — lets
+  // the trend chart + doctor ranking render immediately. Deterministic per patient.
+  const insAdh = db.prepare(`INSERT INTO adherence_scores (id, patient_id, overall, food, exercise, medication, lifestyle, category, breakdown, ts) VALUES (?,?,?,?,?,?,?,?,?,?)`);
+  const insMed = db.prepare(`INSERT INTO medication_logs (id, patient_id, drug, scheduled_ts, taken, taken_ts, ts) VALUES (?,?,?,?,?,?,?)`);
+  const rows = db.prepare('SELECT id, medications, adherence FROM patients').all();
+  for (const p of rows) {
+    const has = db.prepare('SELECT COUNT(*) n FROM adherence_scores WHERE patient_id=?').get(p.id).n;
+    if (!has) {
+      const base = p.adherence || 75;
+      for (let d = 7; d >= 1; d--) {
+        const drift = Math.round((Math.sin(d) * 6) + (7 - d) * 1.2); // gentle deterministic trend
+        const overall = Math.max(20, Math.min(100, base - 8 + drift));
+        const ts = new Date(Date.now() - d * 86400000).toISOString();
+        const bd = { food: overall + 3, exercise: overall - 6, medication: overall + 5, lifestyle: overall - 2 };
+        insAdh.run(`adh-${p.id}-${d}`, p.id, overall, bd.food, Math.max(0, bd.exercise), bd.medication, Math.max(0, bd.lifestyle), overall > 75 ? 'High' : overall >= 50 ? 'Medium' : 'Low', JSON.stringify(bd), ts);
+      }
+    }
+    // today's medication doses (some missed) so med adherence has real data
+    const meds = (p.medications || '').split(',').map(s => s.trim()).filter(Boolean);
+    const hasMed = db.prepare('SELECT COUNT(*) n FROM medication_logs WHERE patient_id=? AND ts > ?').get(p.id, new Date(Date.now() - 86400000).toISOString()).n;
+    if (meds.length && !hasMed) {
+      meds.forEach((m, i) => {
+        const taken = !(p.id === 'patient-3' && i === 0); // patient-3 missed one (realistic non-adherence)
+        const ts = new Date().toISOString();
+        insMed.run(`med-${p.id}-${i}`, p.id, m, ts, taken ? 1 : 0, taken ? ts : null, ts);
+      });
+    }
+  }
+}
+
 init();
 seed();
+seedDemoExtras();
 
 module.exports = { db, audit, calculateAge };
