@@ -1,0 +1,18 @@
+<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="NutriCare AI">
+  <!-- heart: navy left lobe, teal right lobe -->
+  <g fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32,22.5 C30,18.5 26,15.5 21.5,14.5 C15,13 9,17.5 9,24.5 C9,32.5 18,41 32,50.5" stroke="#163a5f"/>
+    <path d="M32,22.5 C34,18.5 38,15.5 42.5,14.5 C49,13 55,17.5 55,24.5 C55,32.5 46,41 32,50.5" stroke="#1aa89a"/>
+  </g>
+  <!-- sprout growing from the bowl -->
+  <path d="M32,35 L32,23" stroke="#2f9e6f" stroke-width="2" stroke-linecap="round"/>
+  <path d="M32,28 C28,28 25.5,25 26,21.5 C30,21.5 32,24.5 32,28 Z" fill="#34b27b"/>
+  <path d="M32,26 C36,26 38.5,23 38,19.5 C34,19.5 32,22.5 32,26 Z" fill="#1fb0a0"/>
+  <!-- bowl -->
+  <path d="M21,36 Q32,48 43,36 Z" fill="#163a5f"/>
+  <!-- spoon -->
+  <ellipse cx="46.5" cy="34.5" rx="2.5" ry="3.3" fill="#1aa89a"/>
+  <path d="M46.5,37.5 L50,43" stroke="#1aa89a" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- gold chevron accent -->
+  <path d="M26.5,51.5 L32,55.5 L37.5,51.5" fill="none" stroke="#c7a35c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
