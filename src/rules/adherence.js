@@ -51,8 +51,8 @@ function medicationScore({ scheduled = 0, taken = 0, hasMeds = false }) {
   return { score: clamp(score), hasData: true, detail: { scheduled, taken, missed }, reason: missed > 0 ? `${missed} missed dose(s) of ${scheduled}` : 'All doses taken on time' };
 }
 
-// ── Lifestyle adherence: water + sleep + stress ─────────────────────
-function lifestyleScore({ waterMl = 0, waterGoalMl = 2000, sleepHours = null, stressLevel = null }) {
+// ── Lifestyle adherence: water + sleep + stress (− smoking penalty) ──
+function lifestyleScore({ waterMl = 0, waterGoalMl = 2000, sleepHours = null, stressLevel = null, cigarettes = null }) {
   const parts = [];
   const water = waterGoalMl > 0 ? clamp((waterMl / waterGoalMl) * 100) : 60;
   parts.push(water);
@@ -60,8 +60,15 @@ function lifestyleScore({ waterMl = 0, waterGoalMl = 2000, sleepHours = null, st
   if (sleepHours != null) { sleep = (sleepHours >= 7 && sleepHours <= 9) ? 100 : clamp(100 - Math.abs(8 - sleepHours) * 18); parts.push(sleep); }
   let stress = null;
   if (stressLevel != null) { stress = clamp((10 - stressLevel) / 10 * 100); parts.push(stress); }
-  const score = clamp(parts.reduce((a, b) => a + b, 0) / parts.length);
-  return { score, hasData: waterMl > 0 || sleepHours != null, detail: { water, sleep, stress, waterMl, waterGoalMl, sleepHours, stressLevel }, reason: water < 60 ? 'Hydration below goal' : 'Hydration/sleep/stress combined' };
+  let base = clamp(parts.reduce((a, b) => a + b, 0) / parts.length);
+  // Smoking penalty: each cigarette today shaves the lifestyle score (cap −40).
+  const cigPenalty = cigarettes > 0 ? Math.min(40, cigarettes * 5) : 0;
+  const score = clamp(base - cigPenalty);
+  return {
+    score, hasData: waterMl > 0 || sleepHours != null || cigarettes != null,
+    detail: { water, sleep, stress, cigarettes, cigPenalty, waterMl, waterGoalMl, sleepHours, stressLevel },
+    reason: cigPenalty > 0 ? `${cigarettes} cigarette(s) reduced the score` : water < 60 ? 'Hydration below goal' : 'Hydration/sleep/stress combined',
+  };
 }
 
 function insightsFrom(sub, patient) {
@@ -71,6 +78,7 @@ function insightsFrom(sub, patient) {
   else if (sub.exercise.hasData) out.push('Increasing physical activity would raise overall adherence.');
   if (sub.food.detail && sub.food.detail.sodiumLimitMg && sub.food.detail.sodiumMg > sub.food.detail.sodiumLimitMg) out.push('High sodium intake negatively impacts blood-pressure control.');
   if (sub.lifestyle.detail && sub.lifestyle.detail.water < 60) out.push('Hydration is below target — sip water steadily through the day.');
+  if (sub.lifestyle.detail && sub.lifestyle.detail.cigarettes > 0) out.push('Smoking detected today — cessation is the single highest-impact change for your risk.');
   if (!out.length) out.push('Adherence is on track — maintain current habits and re-check weekly.');
   return out;
 }
@@ -84,7 +92,7 @@ function computeAdherence(inp) {
   const food = foodScore({ foodLogsToday: inp.foodLogsToday, targetKcal: inp.targetKcal, sodiumLimitMg: inp.sodiumLimitMg });
   const exercise = exerciseScore({ minutesToday: inp.minutesToday, goalMin: inp.exerciseGoalMin || 30, isNew: inp.isNew });
   const medication = medicationScore({ scheduled: inp.medScheduled, taken: inp.medTaken, hasMeds: inp.hasMeds });
-  const lifestyle = lifestyleScore({ waterMl: inp.waterMl, waterGoalMl: inp.waterGoalMl || 2000, sleepHours: inp.sleepHours, stressLevel: inp.stressLevel });
+  const lifestyle = lifestyleScore({ waterMl: inp.waterMl, waterGoalMl: inp.waterGoalMl || 2000, sleepHours: inp.sleepHours, stressLevel: inp.stressLevel, cigarettes: inp.cigarettes });
 
   const overall = clamp(food.score * 0.30 + exercise.score * 0.30 + medication.score * 0.30 + lifestyle.score * 0.10);
   const category = overall > 75 ? 'High' : overall >= 50 ? 'Medium' : 'Low';

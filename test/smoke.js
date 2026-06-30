@@ -63,6 +63,13 @@ async function j(p, opts = {}, token) {
     ok('daily check-in returns risk category', daily.data.result && ['High', 'Medium', 'Low'].includes(daily.data.result.category));
     const dailyGet = await j('/patients/patient-1/daily', {}, tok);
     ok('daily entry persisted (water 1.8L → 1800ml)', dailyGet.data.today && dailyGet.data.today.water_ml === 1800 && dailyGet.data.today.sleep_hours === 7.5);
+    const dailyLifestyle = await j('/patients/patient-1/daily', { method: 'POST', body: { sleepHours: 7, waterL: 2, stress: 3, exerciseMin: 35, cigarettes: 10, alcohol: 'none' } }, tok);
+    ok('lifestyle fields stored (cigarettes/exercise)', dailyLifestyle.data.daily && dailyLifestyle.data.daily.cigarettes === 10 && dailyLifestyle.data.daily.exercise_min === 35);
+    ok('cigarette penalty lowers lifestyle score', dailyLifestyle.data.result.lifestyle < 60);
+    const meds = await j('/patients/patient-1/medications', {}, tok);
+    ok('medications endpoint lists drugs', Array.isArray(meds.data.drugs) && meds.data.total >= 1);
+    const medLog = await j('/patients/patient-1/medication-log', { method: 'POST', body: { drug: meds.data.drugs[0].name, taken: true } }, tok);
+    ok('medication dose toggles taken', medLog.data.ok === true);
     const foodAdd = await j('/patients/patient-1/food', { method: 'POST', body: { foodName: 'Test Oats', grams: 50, kcal: 195, meal: 'breakfast' } }, tok);
     ok('manual food log accepts kcal', foodAdd.data.ok === true);
 

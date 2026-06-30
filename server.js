@@ -326,24 +326,31 @@ function gatherAdherenceInputs(p) {
   const waterMl = daily && daily.water_ml != null ? daily.water_ml : loggedWaterMl;
   const sleepHours = daily && daily.sleep_hours != null ? daily.sleep_hours : p.sleepHours;
   const stressLevel = daily && daily.stress_level != null ? daily.stress_level * 2 : p.stressLevel;
+  const exerciseMin = daily && daily.exercise_min != null ? daily.exercise_min : minutesToday;
+  const cigarettes = daily && daily.cigarettes != null ? daily.cigarettes : null;
   return {
     patient: p, targetKcal: targets.energyKcal, sodiumLimitMg: targets.sodiumMg,
-    foodLogsToday, minutesToday, exerciseGoalMin: p.exerciseGoalMin || 30,
-    waterMl, waterGoalMl: p.waterGoalMl || 2000, sleepHours, stressLevel,
+    foodLogsToday, minutesToday: exerciseMin, exerciseGoalMin: p.exerciseGoalMin || 30,
+    waterMl, waterGoalMl: p.waterGoalMl || 2000, sleepHours, stressLevel, cigarettes,
     medScheduled: medRows.length, medTaken: medRows.filter(m => m.taken).length, hasMeds: meds.length > 0,
-    isNew: foodLogsToday.length === 0 && minutesToday === 0 && waterMl === 0 && medRows.length === 0,
+    isNew: foodLogsToday.length === 0 && exerciseMin === 0 && waterMl === 0 && medRows.length === 0,
   };
 }
 
-// Patient logs that a medication dose was taken (real medication-adherence data)
+// Patient toggles a medication dose for today (real medication-adherence data).
+// taken !== false → record a taken dose; taken === false → clear today's doses.
 app.post('/api/patients/:id/medication-log', auth, (req, res) => {
   if (!getPatientRow(req.params.id)) return res.status(404).json({ error: 'Patient not found' });
+  const drug = req.body.drug || 'medication';
   const ts = new Date().toISOString();
-  const id = uid('med');
-  db.prepare('INSERT INTO medication_logs (id, patient_id, drug, scheduled_ts, taken, taken_ts, ts) VALUES (?,?,?,?,1,?,?)')
-    .run(id, req.params.id, req.body.drug || 'medication', ts, ts, ts);
+  if (req.body.taken === false) {
+    db.prepare('DELETE FROM medication_logs WHERE patient_id=? AND drug=? AND ts>=?').run(req.params.id, drug, startOfTodayIso());
+  } else {
+    db.prepare('INSERT INTO medication_logs (id, patient_id, drug, scheduled_ts, taken, taken_ts, ts) VALUES (?,?,?,?,1,?,?)')
+      .run(uid('med'), req.params.id, drug, ts, ts, ts);
+  }
   broadcast('patient-activity', { patientId: req.params.id, table: 'medication_logs' });
-  res.json({ ok: true, id });
+  res.json({ ok: true });
 });
 
 // Compute adherence, persist a history point, update the patient, notify
@@ -384,13 +391,17 @@ app.post('/api/patients/:id/daily', auth, (req, res) => {
   const waterMl = waterL != null ? Math.round(waterL * 1000) : null;
   let stress = num(req.body.stress);
   if (stress != null) stress = Math.max(1, Math.min(5, Math.round(stress)));
+  const exerciseMin = num(req.body.exerciseMin);
+  let cigarettes = num(req.body.cigarettes);
+  if (cigarettes != null) cigarettes = Math.max(0, Math.round(cigarettes));
+  const alcohol = (req.body.alcohol || '').toString().slice(0, 20) || null;
   const extraLabel = (req.body.extraLabel || '').toString().slice(0, 60) || null;
   const extraValue = (req.body.extraValue || '').toString().slice(0, 60) || null;
   const ts = new Date().toISOString();
   // Upsert today's row (one consolidated entry per day).
   db.prepare('DELETE FROM daily_logs WHERE patient_id=? AND day=?').run(req.params.id, day);
-  db.prepare('INSERT INTO daily_logs (id, patient_id, day, sleep_hours, water_ml, stress_level, extra_label, extra_value, ts) VALUES (?,?,?,?,?,?,?,?,?)')
-    .run(`daily-${req.params.id}-${day}`, req.params.id, day, sleepHours, waterMl, stress, extraLabel, extraValue, ts);
+  db.prepare('INSERT INTO daily_logs (id, patient_id, day, sleep_hours, water_ml, stress_level, exercise_min, cigarettes, alcohol, extra_label, extra_value, ts) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+    .run(`daily-${req.params.id}-${day}`, req.params.id, day, sleepHours, waterMl, stress, exerciseMin, cigarettes, alcohol, extraLabel, extraValue, ts);
   // Keep the patient's baseline pillars in step (stress stored on 0–10 scale).
   db.prepare('UPDATE patients SET sleep_hours = COALESCE(?, sleep_hours), stress_level = COALESCE(?, stress_level) WHERE id = ?')
     .run(sleepHours, stress != null ? stress * 2 : null, req.params.id);
@@ -405,6 +416,17 @@ app.get('/api/patients/:id/daily', auth, (req, res) => {
     today: todaysDailyLog(req.params.id) || null,
     history: db.prepare('SELECT * FROM daily_logs WHERE patient_id=? ORDER BY day DESC LIMIT 14').all(req.params.id),
   });
+});
+
+// Medication schedule + today's taken status (powers the meds tab checkboxes)
+app.get('/api/patients/:id/medications', auth, (req, res) => {
+  const row = getPatientRow(req.params.id);
+  if (!row) return res.status(404).json({ error: 'Patient not found' });
+  const meds = (row.medications || '').split(',').map(s => s.trim()).filter(Boolean);
+  const start = startOfTodayIso();
+  const logs = db.prepare('SELECT * FROM medication_logs WHERE patient_id=? AND ts>=?').all(req.params.id, start);
+  const drugs = meds.map(name => ({ name, taken: logs.some(l => l.drug === name && l.taken) }));
+  res.json({ drugs, takenToday: drugs.filter(d => d.taken).length, total: drugs.length });
 });
 
 app.get('/api/patients/:id/adherence/history', auth, (req, res) => {

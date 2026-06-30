@@ -83,10 +83,20 @@ function init() {
     CREATE TABLE IF NOT EXISTS daily_logs (
       id TEXT PRIMARY KEY, patient_id TEXT, day TEXT,
       sleep_hours REAL, water_ml INTEGER, stress_level INTEGER,
+      exercise_min INTEGER, cigarettes INTEGER, alcohol TEXT,
       extra_label TEXT, extra_value TEXT, ts TEXT
     );
   `);
   migratePatientPillars();
+  migrateDailyLogs();
+}
+
+// Add the newer lifestyle columns to an existing daily_logs table.
+function migrateDailyLogs() {
+  const cols = new Set(db.prepare('PRAGMA table_info(daily_logs)').all().map(c => c.name));
+  for (const [name, type] of [['exercise_min', 'INTEGER'], ['cigarettes', 'INTEGER'], ['alcohol', 'TEXT']]) {
+    if (!cols.has(name)) db.exec(`ALTER TABLE daily_logs ADD COLUMN ${name} ${type}`);
+  }
 }
 
 // Add the lifestyle/clinical "pillar" columns to an existing patients table
@@ -221,12 +231,14 @@ function seedDemoExtras() {
     // have lifestyle pillars but no daily entry yet — powers the Daily tab.
     const today = new Date().toISOString().slice(0, 10);
     const hasDaily = db.prepare('SELECT COUNT(*) n FROM daily_logs WHERE patient_id=? AND day=?').get(p.id, today).n;
-    const full = db.prepare('SELECT sleep_hours, stress_level, water_goal_ml FROM patients WHERE id=?').get(p.id);
+    const full = db.prepare('SELECT sleep_hours, stress_level, water_goal_ml, activity_level, smoking, alcohol FROM patients WHERE id=?').get(p.id);
     if (!hasDaily && full && full.sleep_hours != null) {
       const stress5 = Math.max(1, Math.min(5, Math.round((full.stress_level || 6) / 2))); // store on 1–5 scale
       const waterMl = Math.round((full.water_goal_ml || 2000) * 0.7);                      // 70% of goal so far
-      db.prepare('INSERT INTO daily_logs (id, patient_id, day, sleep_hours, water_ml, stress_level, extra_label, extra_value, ts) VALUES (?,?,?,?,?,?,?,?,?)')
-        .run(`daily-${p.id}-${today}`, p.id, today, full.sleep_hours, waterMl, stress5, 'Morning weight (kg)', '', new Date().toISOString());
+      const exMin = { sedentary: 5, light: 20, moderate: 35, active: 50 }[full.activity_level] || 20;
+      const cigs = full.smoking === 'current' ? 8 : 0;
+      db.prepare('INSERT INTO daily_logs (id, patient_id, day, sleep_hours, water_ml, stress_level, exercise_min, cigarettes, alcohol, extra_label, extra_value, ts) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+        .run(`daily-${p.id}-${today}`, p.id, today, full.sleep_hours, waterMl, stress5, exMin, cigs, full.alcohol || 'none', 'Morning weight (kg)', '', new Date().toISOString());
     }
 
     // today's medication doses (some missed) so med adherence has real data
