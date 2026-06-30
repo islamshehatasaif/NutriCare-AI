@@ -58,6 +58,14 @@ async function j(p, opts = {}, token) {
     const phys = await j('/physician-assistant', { method: 'POST', body: { patientId: 'patient-2', message: 'interpret labs' } }, tok);
     ok('physician AI assistant responds', typeof phys.data.reply === 'string' && phys.data.reply.includes('Albumin'));
 
+    const daily = await j('/patients/patient-1/daily', { method: 'POST', body: { sleepHours: 7.5, waterL: 1.8, stress: 2, extraLabel: 'Morning weight (kg)', extraValue: '81' } }, tok);
+    ok('daily check-in computes wellness score', daily.data.result && daily.data.result.overall >= 0 && daily.data.result.overall <= 100);
+    ok('daily check-in returns risk category', daily.data.result && ['High', 'Medium', 'Low'].includes(daily.data.result.category));
+    const dailyGet = await j('/patients/patient-1/daily', {}, tok);
+    ok('daily entry persisted (water 1.8L → 1800ml)', dailyGet.data.today && dailyGet.data.today.water_ml === 1800 && dailyGet.data.today.sleep_hours === 7.5);
+    const foodAdd = await j('/patients/patient-1/food', { method: 'POST', body: { foodName: 'Test Oats', grams: 50, kcal: 195, meal: 'breakfast' } }, tok);
+    ok('manual food log accepts kcal', foodAdd.data.ok === true);
+
     const auth401 = await j('/patients');
     ok('protected route blocks no-token (401)', auth401.status === 401);
 

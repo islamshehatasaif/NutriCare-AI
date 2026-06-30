@@ -80,6 +80,11 @@ function init() {
       id TEXT PRIMARY KEY, audience TEXT, patient_id TEXT, type TEXT, body TEXT,
       read INTEGER DEFAULT 0, ts TEXT
     );
+    CREATE TABLE IF NOT EXISTS daily_logs (
+      id TEXT PRIMARY KEY, patient_id TEXT, day TEXT,
+      sleep_hours REAL, water_ml INTEGER, stress_level INTEGER,
+      extra_label TEXT, extra_value TEXT, ts TEXT
+    );
   `);
   migratePatientPillars();
 }
@@ -212,6 +217,18 @@ function seedDemoExtras() {
         insAdh.run(`adh-${p.id}-${d}`, p.id, overall, bd.food, Math.max(0, bd.exercise), bd.medication, Math.max(0, bd.lifestyle), overall > 75 ? 'High' : overall >= 50 ? 'Medium' : 'Low', JSON.stringify(bd), ts);
       }
     }
+    // today's consolidated daily log (sleep/water/stress) for patients that
+    // have lifestyle pillars but no daily entry yet — powers the Daily tab.
+    const today = new Date().toISOString().slice(0, 10);
+    const hasDaily = db.prepare('SELECT COUNT(*) n FROM daily_logs WHERE patient_id=? AND day=?').get(p.id, today).n;
+    const full = db.prepare('SELECT sleep_hours, stress_level, water_goal_ml FROM patients WHERE id=?').get(p.id);
+    if (!hasDaily && full && full.sleep_hours != null) {
+      const stress5 = Math.max(1, Math.min(5, Math.round((full.stress_level || 6) / 2))); // store on 1–5 scale
+      const waterMl = Math.round((full.water_goal_ml || 2000) * 0.7);                      // 70% of goal so far
+      db.prepare('INSERT INTO daily_logs (id, patient_id, day, sleep_hours, water_ml, stress_level, extra_label, extra_value, ts) VALUES (?,?,?,?,?,?,?,?,?)')
+        .run(`daily-${p.id}-${today}`, p.id, today, full.sleep_hours, waterMl, stress5, 'Morning weight (kg)', '', new Date().toISOString());
+    }
+
     // today's medication doses (some missed) so med adherence has real data
     const meds = (p.medications || '').split(',').map(s => s.trim()).filter(Boolean);
     const hasMed = db.prepare('SELECT COUNT(*) n FROM medication_logs WHERE patient_id=? AND ts > ?').get(p.id, new Date(Date.now() - 86400000).toISOString()).n;
@@ -219,7 +236,8 @@ function seedDemoExtras() {
       meds.forEach((m, i) => {
         const taken = !(p.id === 'patient-3' && i === 0); // patient-3 missed one (realistic non-adherence)
         const ts = new Date().toISOString();
-        insMed.run(`med-${p.id}-${i}`, p.id, m, ts, taken ? 1 : 0, taken ? ts : null, ts);
+        // Day-scoped id so re-seeding on a later day can't collide with old ids.
+        insMed.run(`med-${p.id}-${i}-${today}`, p.id, m, ts, taken ? 1 : 0, taken ? ts : null, ts);
       });
     }
   }

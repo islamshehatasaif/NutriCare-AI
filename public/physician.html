@@ -75,6 +75,71 @@
     if (document.getElementById('asmtList')) loadAssessments(detailId);
     if (document.getElementById('dnList')) loadDoctorNotes(detailId);
     if (document.getElementById('fuList')) loadFollowups(detailId);
+    if (document.getElementById('pdToday')) loadDaily(detailId);
+  }
+  function riskFromCategory(cat){ return cat==='High'?{key:'low',label:t('low')}:cat==='Medium'?{key:'moderate',label:t('moderate')}:{key:'critical',label:t('high')}; }
+  function renderDailyResult(result){
+    const out=document.getElementById('pdResult'); if(!out) return;
+    const rk=riskFromCategory(result.category);
+    const cards=[['food','🍽️','nutritionAdh'],['exercise','🏃','exerciseAdh'],['medication','💊','medicationAdh'],['lifestyle','🌙','lifestyleAdh']];
+    out.innerHTML = `<div class="row" style="align-items:center;gap:10px">
+        <div style="font-size:30px;font-weight:800;color:var(--primary)">${result.overall}%</div>
+        <div><span class="badge tier-${result.category==='High'?'low':result.category==='Medium'?'moderate':'critical'}">${t('wellnessScore')}</span>
+        <span class="badge tier-${rk.key}">${t('riskLevel')}: ${rk.label}</span></div></div>
+      <div class="kpis" style="grid-template-columns:repeat(2,1fr);margin-top:10px">
+        ${cards.map(([k,ic,lbl])=>`<div><div class="l">${ic} <span data-t="${lbl}">${k}</span></div><b>${result[k]}%</b>
+          <div style="height:6px;background:var(--surface-2);border-radius:5px;overflow:hidden;margin-top:3px"><div style="width:${result[k]}%;height:100%;background:var(--primary)"></div></div></div>`).join('')}
+      </div>`;
+    NC.setLang(NC.getLang());
+  }
+  async function loadDaily(id){
+    const dd = await api('/patients/'+id+'/daily');
+    if(dd.today){
+      const s=document.getElementById('pdSleep'), w=document.getElementById('pdWater'), st=document.getElementById('pdStress'), sv=document.getElementById('pdStressVal'), el=document.getElementById('pdExLabel'), ev=document.getElementById('pdExVal');
+      if(s&&dd.today.sleep_hours!=null) s.value=dd.today.sleep_hours;
+      if(w&&dd.today.water_ml!=null) w.value=(dd.today.water_ml/1000).toFixed(1);
+      if(st&&dd.today.stress_level!=null){ st.value=dd.today.stress_level; if(sv) sv.textContent=dd.today.stress_level; }
+      if(el&&dd.today.extra_label) el.value=dd.today.extra_label;
+      if(ev&&dd.today.extra_value) ev.value=dd.today.extra_value;
+    }
+    // latest adherence as the current daily result
+    const hist = await api('/patients/'+id+'/adherence/history');
+    if(hist.length){ const h=hist[hist.length-1]; renderDailyResult({ overall:h.overall, category:h.category, food:h.food, exercise:h.exercise, medication:h.medication, lifestyle:h.lifestyle }); }
+    loadFoodTodayDoc(id);
+  }
+  async function loadFoodTodayDoc(id){
+    const el=document.getElementById('pdToday'); if(!el) return;
+    const l = await api('/patients/'+id+'/logs');
+    const today=new Date().toISOString().slice(0,10);
+    const items=l.food.filter(f=>(f.ts||'').slice(0,10)===today);
+    const kcal=items.reduce((s,x)=>s+(x.kcal||0),0);
+    el.innerHTML = `🍽️ <b>${items.length}</b> ${t('loggedItems')} · ${t('kcalTotal')}: <b>${kcal}</b> kcal`
+      + (items.length?`<div style="margin-top:6px">${items.slice(0,10).map(x=>`<span class="chip">${esc(x.food_name)} · ${Math.round(x.kcal||0)} kcal</span>`).join(' ')}</div>`:`<div class="muted" style="margin-top:6px">${t('notLoggedYet')}</div>`);
+  }
+  async function saveDailyDoc(id){
+    const body = {
+      sleepHours: document.getElementById('pdSleep').value,
+      waterL: document.getElementById('pdWater').value,
+      stress: document.getElementById('pdStress').value,
+      extraLabel: document.getElementById('pdExLabel').value.trim(),
+      extraValue: document.getElementById('pdExVal').value.trim(),
+    };
+    const { result } = await api('/patients/'+id+'/daily', { method:'POST', body });
+    renderDailyResult(result);
+    NC.toast(t('dailySaved')+' · '+result.overall+'%', result.riskFlag?'warn':'success');
+  }
+  async function addFoodDoc(id){
+    const name=document.getElementById('pfName').value.trim();
+    const per100=parseFloat(document.getElementById('pfCal').value);
+    const grams=parseFloat(document.getElementById('pfGrams').value)||100;
+    if(!name||isNaN(per100)){ NC.toast(t('required'),'warn'); return; }
+    const kcal=Math.round(per100*grams/100);
+    await api('/patients/'+id+'/food',{method:'POST',body:{foodName:name,grams,kcal,meal:'snack'}});
+    document.getElementById('pfName').value=''; document.getElementById('pfCal').value='';
+    NC.toast(t('addFood')+' ✓ ('+kcal+' kcal)','success');
+    loadFoodTodayDoc(id);
+    const { result } = await api('/patients/'+id+'/adherence', { method:'POST' });
+    renderDailyResult(result);
   }
 
   async function loadAndRender() { PATIENTS = await api('/patients'); render(); }
@@ -414,6 +479,36 @@
       </div>
 
       <div class="row" style="margin-top:16px">
+        <div class="card grow" style="min-width:320px">
+          <h3>📆 <span data-t="dailyTitle">Daily Risk Check-in</span></h3>
+          <p class="muted" style="font-size:13px" data-t="dailySub"></p>
+          <div class="kpis" style="grid-template-columns:1fr 1fr;gap:10px">
+            <label class="l">🌙 <span data-t="sleepHrs">Sleep (hours)</span><input id="pdSleep" type="number" step="0.5" min="0" max="24" style="width:100%"/></label>
+            <label class="l">💧 <span data-t="waterLitres">Water (litres)</span><input id="pdWater" type="number" step="0.1" min="0" max="10" style="width:100%"/></label>
+          </div>
+          <div style="margin-top:10px"><span class="l">😟 <span data-t="stress5">Stress level (1–5)</span></span>
+            <input id="pdStress" type="range" min="1" max="5" step="1" value="3" style="width:100%"/>
+            <div class="row" style="justify-content:space-between;font-size:11px;color:var(--muted)"><span data-t="lowStress">Low</span><b id="pdStressVal" style="color:var(--primary)">3</b><span data-t="highStress">High</span></div>
+          </div>
+          <div style="margin-top:8px"><span class="l">📏 <span data-t="extraMeasure">Additional measurement</span></span>
+            <div class="row" style="gap:6px;margin-top:4px"><input id="pdExLabel" class="grow" data-tph="extraLabelPh"/><input id="pdExVal" style="max-width:120px" data-tph="extraValuePh"/></div>
+          </div>
+          <button class="btn btn-primary" id="pdSave" style="margin-top:12px;width:100%">💾 <span data-t="saveDaily">Save & calculate</span></button>
+          <div id="pdResult" style="margin-top:12px"></div>
+        </div>
+        <div class="card grow" style="min-width:300px">
+          <h3>🍽️ <span data-t="foodLog">Food log</span></h3>
+          <div class="row" style="gap:6px;flex-wrap:wrap;align-items:flex-end">
+            <input id="pfName" class="grow" data-tph="foodNamePh" style="min-width:120px"/>
+            <input id="pfCal" type="number" min="0" data-tph="calPer100g" style="max-width:110px"/>
+            <input id="pfGrams" type="number" min="0" value="100" data-tph="gramsPh" style="max-width:90px"/>
+            <button class="btn btn-primary btn-sm" id="pfAdd">➕ <span data-t="addFood">Add food</span></button>
+          </div>
+          <div id="pdToday" style="font-size:13px;margin-top:12px;color:var(--muted)"></div>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:16px">
         <div class="card grow" style="min-width:300px">
           <div style="display:flex;justify-content:space-between;align-items:center">
             <h3 data-t="assessmentHistory">Assessment History</h3>
@@ -478,6 +573,11 @@
       document.getElementById('dnInput').value=''; NC.toast(t('noteAdded'),'success'); loadDoctorNotes(id);
     };
     document.getElementById('schedFu').onclick = () => scheduleFollowup(id);
+    // Daily risk + food panel
+    document.getElementById('pdStress').oninput = e => document.getElementById('pdStressVal').textContent = e.target.value;
+    document.getElementById('pdSave').onclick = (e) => NC.withLoading(e.target, () => saveDailyDoc(id));
+    document.getElementById('pfAdd').onclick = (e) => NC.withLoading(e.target, () => addFoodDoc(id));
+    loadDaily(id);
     loadMessages(id); loadAssessments(id); loadDoctorNotes(id); loadFollowups(id);
     document.getElementById('sendMsg').onclick = async () => {
       const v = document.getElementById('msgInput').value.trim(); if(!v) return;

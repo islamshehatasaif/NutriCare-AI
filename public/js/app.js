@@ -50,6 +50,13 @@
       activityLevel: 'Activity level', dietType: 'Diet type', sleepHours: 'Sleep (hrs)', waterGoal: 'Water goal (ml)',
       bloodPressure: 'Blood pressure', bloodSugar: 'Blood sugar', smoking: 'Smoking', alcohol: 'Alcohol', stress: 'Stress (0–10)',
       lifestylePillars: 'Lifestyle & vitals',
+      dailyTab: 'Daily', dailyTitle: 'Daily Risk Check-in', dailySub: 'Log today’s lifestyle in one place — it updates your wellness score & risk instantly.',
+      sleepHrs: 'Sleep (hours)', waterLitres: 'Water (litres)', stress5: 'Stress level (1–5)',
+      extraMeasure: 'Additional measurement', extraLabelPh: 'e.g. Morning weight (kg)', extraValuePh: 'Value',
+      saveDaily: 'Save & calculate', dailySaved: 'Daily check-in saved', todaysEntry: 'Today’s entry',
+      foodLog: 'Food log', foodNamePh: 'Food name', calPer100g: 'kcal / 100g', gramsPh: 'Grams', addFood: 'Add food',
+      kcalTotal: 'Total today', wellnessScore: 'Wellness score', riskLevel: 'Risk level', notLoggedYet: 'Not logged yet today',
+      lowStress: 'Low', highStress: 'High', loggedItems: 'logged today',
     },
     ar: {
       appName: 'نيوتريكير', tagline: 'تغذية سريرية وحياتية — بإشراف طبي، آمنة، ثنائية اللغة',
@@ -99,6 +106,13 @@
       activityLevel: 'مستوى النشاط', dietType: 'نوع الحمية', sleepHours: 'النوم (ساعات)', waterGoal: 'هدف الماء (مل)',
       bloodPressure: 'ضغط الدم', bloodSugar: 'سكر الدم', smoking: 'التدخين', alcohol: 'الكحول', stress: 'التوتر (٠-١٠)',
       lifestylePillars: 'نمط الحياة والعلامات الحيوية',
+      dailyTab: 'اليومي', dailyTitle: 'الفحص اليومي للمخاطر', dailySub: 'سجّل نمط حياتك اليوم في مكان واحد — يُحدّث درجة العافية والمخاطر فوراً.',
+      sleepHrs: 'النوم (ساعات)', waterLitres: 'الماء (لتر)', stress5: 'مستوى التوتر (١-٥)',
+      extraMeasure: 'قياس إضافي', extraLabelPh: 'مثال: وزن الصباح (كجم)', extraValuePh: 'القيمة',
+      saveDaily: 'حفظ واحتساب', dailySaved: 'تم حفظ الفحص اليومي', todaysEntry: 'إدخال اليوم',
+      foodLog: 'سجل الطعام', foodNamePh: 'اسم الطعام', calPer100g: 'سعرة / ١٠٠جم', gramsPh: 'الجرامات', addFood: 'إضافة طعام',
+      kcalTotal: 'إجمالي اليوم', wellnessScore: 'درجة العافية', riskLevel: 'مستوى الخطر', notLoggedYet: 'لم يُسجَّل اليوم بعد',
+      lowStress: 'منخفض', highStress: 'مرتفع', loggedItems: 'مُسجّل اليوم',
     },
   };
   let lang = localStorage.getItem('nc_lang') || 'en';
@@ -241,7 +255,9 @@
   function connectSocket(onEvent) {
     if (!window.io) return null;
     const s = window.io();
-    ['patient-updated', 'patient-activity', 'message', 'appointment-created', 'note-approved'].forEach(ev =>
+    ['patient-updated', 'patient-activity', 'message', 'appointment-created', 'note-approved',
+     'adherence-updated', 'notification', 'patient-created', 'patient-deleted', 'assessment-saved',
+     'appointment-updated'].forEach(ev =>
       s.on(ev, (d) => onEvent(ev, d)));
     return s;
   }

@@ -21,3 +21,7 @@ _archive/
 ``
 # local tooling
 .claude/
+
+# tunnel binary
+cloudflared
+*.tgz

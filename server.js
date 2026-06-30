@@ -304,19 +304,32 @@ app.patch('/api/appointments/:id', auth, requireRole('physician', 'administrator
 // ════════════════ HEALTH ADHERENCE CALCULATOR ════════════════
 function startOfTodayIso() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString(); }
 
+// Today's consolidated daily log (sleep / water / stress). Authoritative for
+// those three pillars when present; otherwise we fall back to logged water +
+// the patient's baseline pillar values.
+function todaysDailyLog(patientId) {
+  return db.prepare('SELECT * FROM daily_logs WHERE patient_id=? AND day=?').get(patientId, new Date().toISOString().slice(0, 10));
+}
+
 function gatherAdherenceInputs(p) {
   const start = startOfTodayIso();
   const foodLogsToday = db.prepare('SELECT * FROM food_logs WHERE patient_id=? AND ts>=?').all(p.id, start);
   const minutesToday = db.prepare('SELECT COALESCE(SUM(duration),0) m FROM exercise_logs WHERE patient_id=? AND ts>=?').get(p.id, start).m;
-  const waterMl = db.prepare('SELECT COALESCE(SUM(volume_ml),0) v FROM water_logs WHERE patient_id=? AND ts>=?').get(p.id, start).v;
+  const loggedWaterMl = db.prepare('SELECT COALESCE(SUM(volume_ml),0) v FROM water_logs WHERE patient_id=? AND ts>=?').get(p.id, start).v;
   const dayAgo = new Date(Date.now() - 86400000).toISOString();
   const medRows = db.prepare('SELECT * FROM medication_logs WHERE patient_id=? AND ts>=?').all(p.id, dayAgo);
   const meds = (p.medications || '').split(',').map(s => s.trim()).filter(Boolean);
   const targets = clinical.nutrientTargets(p);
+  // Prefer the daily tab's values. Stress is captured 1–5; the lifestyle engine
+  // expects a 0–10 scale (higher = worse), so we map 1–5 → 2–10 (×2).
+  const daily = todaysDailyLog(p.id);
+  const waterMl = daily && daily.water_ml != null ? daily.water_ml : loggedWaterMl;
+  const sleepHours = daily && daily.sleep_hours != null ? daily.sleep_hours : p.sleepHours;
+  const stressLevel = daily && daily.stress_level != null ? daily.stress_level * 2 : p.stressLevel;
   return {
     patient: p, targetKcal: targets.energyKcal, sodiumLimitMg: targets.sodiumMg,
     foodLogsToday, minutesToday, exerciseGoalMin: p.exerciseGoalMin || 30,
-    waterMl, waterGoalMl: p.waterGoalMl || 2000, sleepHours: p.sleepHours, stressLevel: p.stressLevel,
+    waterMl, waterGoalMl: p.waterGoalMl || 2000, sleepHours, stressLevel,
     medScheduled: medRows.length, medTaken: medRows.filter(m => m.taken).length, hasMeds: meds.length > 0,
     isNew: foodLogsToday.length === 0 && minutesToday === 0 && waterMl === 0 && medRows.length === 0,
   };
@@ -333,22 +346,65 @@ app.post('/api/patients/:id/medication-log', auth, (req, res) => {
   res.json({ ok: true, id });
 });
 
-// Calculate adherence: compute, persist to history, update patient, notify physicians
-app.post('/api/patients/:id/adherence', auth, (req, res) => {
-  const p = enrich(getPatientRow(req.params.id));
-  if (!p) return res.status(404).json({ error: 'Patient not found' });
+// Compute adherence, persist a history point, update the patient, notify
+// physicians, and broadcast for live cross-platform sync. Shared by the
+// adherence route and the daily-log route so both stay perfectly in sync.
+function recomputeAdherence(p, actorUserId) {
   const result = computeAdherence(gatherAdherenceInputs(p));
   const id = uid('adh'); const ts = new Date().toISOString();
   db.prepare('INSERT INTO adherence_scores (id, patient_id, overall, food, exercise, medication, lifestyle, category, breakdown, ts) VALUES (?,?,?,?,?,?,?,?,?,?)')
     .run(id, p.id, result.overall, result.food, result.exercise, result.medication, result.lifestyle, result.category, JSON.stringify(result.breakdown), ts);
   db.prepare('UPDATE patients SET adherence = ? WHERE id = ?').run(result.overall, p.id);
-  // Physician notification + risk flag on low adherence
   db.prepare('INSERT INTO notifications (id, audience, patient_id, type, body, read, ts) VALUES (?,?,?,?,?,0,?)')
     .run(uid('ntf'), 'physician', p.id, 'adherence', `New adherence report — ${p.name}: ${result.overall}% (${result.category})${result.riskFlag ? ' ⚠ LOW' : ''}`, ts);
-  audit(req.user.userId, 'calculate-adherence', 'adherence', { patient: p.id, score: result.overall });
+  audit(actorUserId, 'calculate-adherence', 'adherence', { patient: p.id, score: result.overall });
   broadcast('adherence-updated', { patientId: p.id, overall: result.overall, category: result.category, riskFlag: result.riskFlag, ts });
+  broadcast('patient-activity', { patientId: p.id, table: 'adherence_scores' });
   broadcast('notification', { audience: 'physician', patientId: p.id });
-  res.json({ ok: true, id, ts, result });
+  return { id, ts, result };
+}
+
+// Calculate adherence: compute, persist to history, update patient, notify physicians
+app.post('/api/patients/:id/adherence', auth, (req, res) => {
+  const p = enrich(getPatientRow(req.params.id));
+  if (!p) return res.status(404).json({ error: 'Patient not found' });
+  res.json({ ok: true, ...recomputeAdherence(p, req.user.userId) });
+});
+
+// ── Daily risk calculator: one consolidated entry per day ────────────
+// Captures sleep / water (litres) / stress (1–5) / one extra free-form
+// measurement, then immediately recomputes the adherence + risk score so it
+// reflects on every platform.
+app.post('/api/patients/:id/daily', auth, (req, res) => {
+  const row = getPatientRow(req.params.id);
+  if (!row) return res.status(404).json({ error: 'Patient not found' });
+  const day = new Date().toISOString().slice(0, 10);
+  const sleepHours = num(req.body.sleepHours);
+  const waterL = num(req.body.waterL);
+  const waterMl = waterL != null ? Math.round(waterL * 1000) : null;
+  let stress = num(req.body.stress);
+  if (stress != null) stress = Math.max(1, Math.min(5, Math.round(stress)));
+  const extraLabel = (req.body.extraLabel || '').toString().slice(0, 60) || null;
+  const extraValue = (req.body.extraValue || '').toString().slice(0, 60) || null;
+  const ts = new Date().toISOString();
+  // Upsert today's row (one consolidated entry per day).
+  db.prepare('DELETE FROM daily_logs WHERE patient_id=? AND day=?').run(req.params.id, day);
+  db.prepare('INSERT INTO daily_logs (id, patient_id, day, sleep_hours, water_ml, stress_level, extra_label, extra_value, ts) VALUES (?,?,?,?,?,?,?,?,?)')
+    .run(`daily-${req.params.id}-${day}`, req.params.id, day, sleepHours, waterMl, stress, extraLabel, extraValue, ts);
+  // Keep the patient's baseline pillars in step (stress stored on 0–10 scale).
+  db.prepare('UPDATE patients SET sleep_hours = COALESCE(?, sleep_hours), stress_level = COALESCE(?, stress_level) WHERE id = ?')
+    .run(sleepHours, stress != null ? stress * 2 : null, req.params.id);
+  const p = enrich(getPatientRow(req.params.id));
+  const adh = recomputeAdherence(p, req.user.userId);
+  const daily = todaysDailyLog(req.params.id);
+  res.json({ ok: true, daily, ...adh });
+});
+
+app.get('/api/patients/:id/daily', auth, (req, res) => {
+  res.json({
+    today: todaysDailyLog(req.params.id) || null,
+    history: db.prepare('SELECT * FROM daily_logs WHERE patient_id=? ORDER BY day DESC LIMIT 14').all(req.params.id),
+  });
 });
 
 app.get('/api/patients/:id/adherence/history', auth, (req, res) => {
