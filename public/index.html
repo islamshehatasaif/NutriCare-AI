@@ -11,17 +11,16 @@
 <body>
   <div class="auth-wrap">
     <div class="auth-card card glass">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-        <div class="brand" style="padding:0;gap:12px">
-          <img class="logo" src="/logo.svg" alt="NutriCare AI" style="width:48px;height:48px" />
-          <div style="line-height:1.15">
-            <div style="font-size:20px;font-weight:800;color:var(--navy)">NutriCare <span style="color:var(--primary)">AI</span></div>
-            <div style="font-size:12px;font-weight:700"><span style="color:var(--primary)">غذائي</span> <span style="color:var(--gold)">•</span> <span class="muted">Ghidhā'ī</span></div>
-          </div>
-        </div>
-        <div class="row" style="gap:6px">
-          <button class="btn btn-sm" id="langBtn">العربية</button>
-          <button class="btn btn-sm" id="themeBtn">🌙</button>
+      <div style="display:flex;justify-content:flex-end;gap:6px">
+        <button class="btn btn-sm" id="langBtn">العربية</button>
+        <button class="btn btn-sm" id="themeBtn">🌙</button>
+      </div>
+      <div style="text-align:center;margin:2px 0 6px">
+        <img id="brandLogo" class="brandHero" src="/logo.png" alt="NutriCare AI · Ghidhā'ī"
+             onerror="this.onerror=null;this.src='/logo.svg';this.classList.add('icon');var w=document.getElementById('brandWordmark');if(w)w.style.display='block';" />
+        <div id="brandWordmark" style="display:none;margin-top:6px">
+          <div style="font-size:22px;font-weight:800;color:var(--navy)">NutriCare <span style="color:var(--primary)">AI</span></div>
+          <div style="font-size:12px;font-weight:700"><span style="color:var(--primary)">غذائي</span> <span style="color:var(--gold)">•</span> <span class="muted">Ghidhā'ī</span></div>
         </div>
       </div>
       <p class="muted" data-t="tagline" style="margin-top:0">Clinical & Lifestyle Nutrition</p>
