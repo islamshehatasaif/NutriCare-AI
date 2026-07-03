@@ -80,9 +80,15 @@ function buildDeterministicNote(patient) {
  * targets and risk score remain the deterministic ones (single source of truth).
  * Falls back silently to the deterministic note if no key / on error.
  */
+// Real Anthropic keys start with sk-ant-; placeholders → deterministic mode.
+function validKey() {
+  const k = process.env.ANTHROPIC_API_KEY;
+  return k && k.startsWith('sk-ant-') ? k : null;
+}
+
 async function buildNote(patient, { useLLM = true } = {}) {
   const det = buildDeterministicNote(patient);
-  if (!useLLM || !process.env.ANTHROPIC_API_KEY) return det;
+  if (!useLLM || !validKey()) return det;
   try {
     const body = {
       model: process.env.NUTRICARE_LLM_MODEL || 'claude-opus-4-8',
@@ -108,7 +114,7 @@ async function buildNote(patient, { useLLM = true } = {}) {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        'x-api-key': process.env.ANTHROPIC_API_KEY,
+        'x-api-key': validKey(),
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify(body),

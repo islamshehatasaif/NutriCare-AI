@@ -27,7 +27,7 @@
       icu: 'ICU admission', sarcopenia: 'Low muscle mass', height: 'Height (cm)', weight: 'Weight (kg)',
       print: 'Print / PDF', riskFactors: 'Risk factors', flags: 'High-risk flags', adimeNote: 'ADIME Note',
       pendingApproval: 'Pending dietitian approval', approved: 'Approved', invalidLogin: 'Invalid email or password',
-      addPatient: 'Add Patient', aiBot: 'AI Assistant', createPatient: 'Create patient', cancel: 'Cancel',
+      addPatient: 'Add Patient', aiBot: 'AI Assistant', aibot: 'AI Assistant', createPatient: 'Create patient', cancel: 'Cancel',
       dob: 'Date of birth', diseaseModule: 'Disease module', none: 'None', interactions: 'Interactions & Reminders',
       medReminders: 'Medication reminders', foodDrug: 'Food–drug warnings', noMeds: 'No medications on file.',
       noInteractions: 'No known food–drug interactions for your medications.', nutritionInputs: 'Nutrition Targets',
@@ -66,6 +66,10 @@
       saveLifestyle: 'Save & calculate', lifestyleSaved: 'Lifestyle saved',
       foodLogTitle: 'Food Log', foodLogSub: 'Search a food, then estimate the grams.', searchFood: 'Search food…',
       orManual: 'Or add manually:', grams: 'Grams', todaysFood: 'Today’s Food',
+      scanFood: 'Scan food', scanHint: 'Snap a photo — AI estimates the calories.', scanning: 'Analyzing photo…',
+      scanResults: 'AI estimate', scanCaveat: 'tap an item to fill the form, then adjust grams before adding.',
+      scanUnavailable: 'Photo scanning is off (no AI key) — add manually.', scanFailed: 'Could not scan that photo.',
+      noFoodDetected: 'No food detected — try another photo or add manually.', scanPrefilled: 'Filled in — check grams, then Add.',
       medsTitle: 'Medication Adherence', dosesTaken: 'doses taken today', reminders: 'Reminders', testReminder: 'Test reminder',
       noMeds: 'No medications prescribed.', doseTime: 'Dose time', timeToTake: 'Time to take',
       doseLogged: 'Dose marked as taken', doseRemoved: 'Dose unmarked', remindersOn: 'Reminders on', remindersOff: 'Reminders off', timeSaved: 'Dose time saved',
@@ -95,7 +99,7 @@
       icu: 'دخول العناية', sarcopenia: 'نقص الكتلة العضلية', height: 'الطول (سم)', weight: 'الوزن (كجم)',
       print: 'طباعة / PDF', riskFactors: 'عوامل الخطر', flags: 'مؤشرات الخطر المرتفع', adimeNote: 'ملاحظة ADIME',
       pendingApproval: 'بانتظار اعتماد اختصاصي التغذية', approved: 'معتمد', invalidLogin: 'البريد أو كلمة المرور غير صحيحة',
-      addPatient: 'إضافة مريض', aiBot: 'المساعد الذكي', createPatient: 'إنشاء مريض', cancel: 'إلغاء',
+      addPatient: 'إضافة مريض', aiBot: 'المساعد الذكي', aibot: 'المساعد الذكي', createPatient: 'إنشاء مريض', cancel: 'إلغاء',
       dob: 'تاريخ الميلاد', diseaseModule: 'وحدة المرض', none: 'لا يوجد', interactions: 'التفاعلات والتذكيرات',
       medReminders: 'تذكيرات الأدوية', foodDrug: 'تحذيرات الدواء والطعام', noMeds: 'لا توجد أدوية مسجّلة.',
       noInteractions: 'لا توجد تفاعلات معروفة بين أدويتك والطعام.', nutritionInputs: 'الأهداف الغذائية',
@@ -134,6 +138,10 @@
       saveLifestyle: 'حفظ واحتساب', lifestyleSaved: 'تم حفظ نمط الحياة',
       foodLogTitle: 'سجل الطعام', foodLogSub: 'ابحث عن طعام، ثم قدّر الجرامات.', searchFood: 'ابحث عن طعام…',
       orManual: 'أو أضف يدوياً:', grams: 'الجرامات', todaysFood: 'طعام اليوم',
+      scanFood: 'تصوير الطعام', scanHint: 'التقط صورة — يقدّر الذكاء الاصطناعي السعرات.', scanning: 'جارٍ تحليل الصورة…',
+      scanResults: 'تقدير الذكاء الاصطناعي', scanCaveat: 'اضغط عنصراً لملء النموذج، ثم عدّل الجرامات قبل الإضافة.',
+      scanUnavailable: 'التصوير غير مُفعّل (لا يوجد مفتاح ذكاء اصطناعي) — أضف يدوياً.', scanFailed: 'تعذّر تحليل الصورة.',
+      noFoodDetected: 'لم يُكتشف طعام — جرّب صورة أخرى أو أضف يدوياً.', scanPrefilled: 'تم الملء — راجع الجرامات ثم أضف.',
       medsTitle: 'الالتزام بالدواء', dosesTaken: 'جرعات اليوم', reminders: 'تذكيرات', testReminder: 'تجربة التذكير',
       noMeds: 'لا توجد أدوية موصوفة.', doseTime: 'وقت الجرعة', timeToTake: 'وقت تناول الدواء',
       doseLogged: 'تم تسجيل الجرعة', doseRemoved: 'تم إلغاء الجرعة', remindersOn: 'التذكيرات مفعّلة', remindersOff: 'التذكيرات متوقفة', timeSaved: 'تم حفظ وقت الجرعة',
@@ -260,6 +268,7 @@
     const orig = btn.innerHTML; btn.disabled = true; btn.dataset.loading = '1';
     btn.innerHTML = `<span class="nc-spin"></span> ${orig}`;
     try { return await fn(); }
+    catch (err) { toast(err && err.message ? err.message : 'Something went wrong', 'error'); }
     finally { btn.disabled = false; delete btn.dataset.loading; btn.innerHTML = orig; }
   }
 

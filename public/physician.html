@@ -44,9 +44,9 @@
   const C = document.getElementById('content');
   let PATIENTS = [], MODULES = {};
 
-  langBtn.onclick = () => { const n = NC.getLang() === 'en' ? 'ar' : 'en'; NC.setLang(n); langBtn.textContent = n === 'en' ? 'العربية' : 'English'; render(); };
+  langBtn.onclick = () => { const n = NC.getLang() === 'en' ? 'ar' : 'en'; NC.setLang(n); langBtn.textContent = n === 'en' ? 'العربية' : 'English'; if (detailId) openPatient(detailId); else render(); };
   themeBtn.onclick = NC.toggleTheme; logout.onclick = NC.logout;
-  NC.onLangChange = () => { document.getElementById('pageTitle').textContent = t(current); };
+  NC.onLangChange = () => { const p = detailId && PATIENTS.find(x => x.id === detailId); document.getElementById('pageTitle').textContent = p ? p.name : t(current); };
 
   document.getElementById('nav').addEventListener('click', e => {
     const a = e.target.closest('a'); if (!a) return;

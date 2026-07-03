@@ -247,6 +247,12 @@
     C.innerHTML = `<div class="card page">
       <h3>🍽️ <span data-t="foodLogTitle">Food Log</span></h3>
       <p class="muted" style="font-size:13px" data-t="foodLogSub"></p>
+      <div class="row" style="gap:6px;margin:2px 0 8px;align-items:center;flex-wrap:wrap">
+        <button class="btn btn-sm" id="fScanBtn">📷 <span data-t="scanFood">Scan food</span></button>
+        <input id="fScanInput" type="file" accept="image/*" capture="environment" style="display:none"/>
+        <span class="muted" style="font-size:12px" data-t="scanHint"></span>
+      </div>
+      <div id="fScanResult"></div>
       <input id="fSearch" data-tph="searchFood" autocomplete="off"/>
       <div id="fDrop" class="drop"></div>
       <div id="fSel" style="margin-top:8px"></div>
@@ -262,6 +268,54 @@
     <p class="disclaimer" data-t="disclaimer"></p>`;
     NC.setLang(NC.getLang());
     const drop=$('fDrop'), search=$('fSearch');
+    // ── camera food scanner (Claude vision → proposes, patient confirms) ──
+    const scanBtn=$('fScanBtn'), scanInput=$('fScanInput'), scanResult=$('fScanResult');
+    scanBtn.onclick=()=>scanInput.click();
+    scanInput.onchange=()=>{
+      const file=scanInput.files&&scanInput.files[0]; if(!file) return;
+      const reader=new FileReader();
+      reader.onload=()=>{
+        const img=new Image();
+        img.onload=()=>NC.withLoading(scanBtn, async()=>{
+          scanResult.innerHTML=`<div class="muted" style="font-size:12px;margin-top:6px">${t('scanning')}</div>`;
+          try{
+            const r=await api('/patients/'+PID+'/food/scan',{method:'POST',body:{image:downscale(img)}});
+            renderScan(r);
+          }catch(e){ scanResult.innerHTML=''; NC.toast(e.message||t('scanFailed'),'warn'); }
+          scanInput.value='';
+        });
+        img.onerror=()=>NC.toast(t('scanFailed'),'warn');
+        img.src=reader.result;
+      };
+      reader.readAsDataURL(file);
+    };
+    function downscale(img,max=1024){
+      let w=img.width,h=img.height;
+      if(w>max||h>max){ const s=max/Math.max(w,h); w=Math.round(w*s); h=Math.round(h*s); }
+      const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+      cv.getContext('2d').drawImage(img,0,0,w,h);
+      return cv.toDataURL('image/jpeg',0.85);
+    }
+    function renderScan(r){
+      if(r&&r.available===false){ scanResult.innerHTML=''; NC.toast(t('scanUnavailable'),'warn'); return; }
+      const foods=(r&&r.foods)||[];
+      if(!foods.length){ scanResult.innerHTML=`<div class="explain muted" style="margin-top:6px">${esc((r&&r.note)||t('noFoodDetected'))}</div>`; return; }
+      const dot=c=>c==='high'?'🟢':c==='medium'?'🟡':'🔴';
+      scanResult.innerHTML=`<div class="explain" style="margin-top:6px">
+        <b>📷 ${t('scanResults')}</b>
+        ${foods.map((f,i)=>`<div class="dropitem" data-i="${i}" style="cursor:pointer">
+          <b>${esc(f.name)}</b>
+          <span class="muted" style="font-size:12px">~${f.grams} g · ${f.kcalPer100g} kcal/100g · ${Math.round(f.kcalPer100g*f.grams/100)} kcal</span>
+          <span style="font-size:11px;margin-inline-start:auto">${dot(f.confidence)} ${f.confidence}</span>
+        </div>`).join('')}
+        <div class="muted" style="font-size:11px;margin-top:6px">⚠️ ${esc(r.note||'')}${r.note?' — ':''}${t('scanCaveat')}</div>
+      </div>`;
+      scanResult.querySelectorAll('.dropitem[data-i]').forEach(it=>it.onclick=()=>{
+        const f=foods[+it.dataset.i];
+        setv('mName',f.name); setv('mCal',String(f.kcalPer100g)); setv('mGrams',String(f.grams));
+        $('mGrams').focus(); NC.toast(t('scanPrefilled'),'info');
+      });
+    }
     search.oninput = async()=>{
       const q=search.value.trim(); if(!q){ drop.innerHTML=''; return; }
       const d=await api('/foods?limit=12&patientId='+PID+'&search='+encodeURIComponent(q));

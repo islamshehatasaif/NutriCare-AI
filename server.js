@@ -22,6 +22,7 @@ const { FOODS } = require('./src/data/foods');
 const { DISEASE_MODULES, ckdStageFromEgfr } = require('./src/data/diseaseModules');
 const clinical = require('./src/rules/clinical');
 const { buildProfile, screenFood, screenMeal } = require('./src/rules/restrictionFilter');
+const { scanFood } = require('./src/rules/foodVision');
 const { buildNote } = require('./src/rules/adime');
 const { computeAdherence } = require('./src/rules/adherence');
 const { analyze: analyzeInteractions } = require('./src/data/interactions');
@@ -538,6 +539,16 @@ app.post('/api/patients/:id/food', auth, logRoute('food_logs',
   ['id', 'patient_id', 'food_name', 'grams', 'kcal', 'meal', 'ts'],
   (req) => ({ id: uid('fl'), patient_id: req.params.id, food_name: req.body.foodName, grams: req.body.grams, kcal: req.body.kcal, meal: req.body.meal || 'snack', ts: new Date().toISOString() })));
 
+// Camera food scanner — Claude vision PROPOSES an estimate from a photo; nothing
+// is logged here. The patient reviews/edits grams in the UI, then saves via the
+// normal /food route. Honest: portion size from a photo is approximate.
+app.post('/api/patients/:id/food/scan', auth, async (req, res) => {
+  if (!getPatientRow(req.params.id)) return res.status(404).json({ error: 'Patient not found' });
+  const result = await scanFood(req.body.image);
+  audit(req.user.userId, 'food-scan', 'food_logs', { patient: req.params.id, items: (result.foods || []).length });
+  res.json(result);
+});
+
 app.get('/api/patients/:id/logs', auth, (req, res) => {
   const id = req.params.id;
   res.json({
@@ -684,7 +695,8 @@ app.get('/api/audit', auth, requireRole('administrator', 'physician'), (_req, re
   res.json(db.prepare('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 100').all());
 });
 
-app.get('/api/health', (_req, res) => res.json({ ok: true, foods: FOODS.length, llm: !!process.env.ANTHROPIC_API_KEY }));
+const llmOn = () => !!(process.env.ANTHROPIC_API_KEY || '').startsWith('sk-ant-');
+app.get('/api/health', (_req, res) => res.json({ ok: true, foods: FOODS.length, llm: llmOn() }));
 
 // ── WebSocket ───────────────────────────────────────────────────────
 io.on('connection', (socket) => {
@@ -720,7 +732,7 @@ function answerAssistant(text, lang, p) {
 server.listen(PORT, () => {
   console.log(`\n  NutriCare AI (Ghidhā'ī) — Group 3`);
   console.log(`  HTTP + WebSocket: http://localhost:${PORT}`);
-  console.log(`  DB: persistent SQLite  |  Foods: ${FOODS.length}  |  LLM: ${process.env.ANTHROPIC_API_KEY ? 'enabled' : 'template-only'}`);
+  console.log(`  DB: persistent SQLite  |  Foods: ${FOODS.length}  |  LLM: ${llmOn() ? 'enabled' : 'template-only'}`);
   console.log(`  Login (physician): doctor@nutricare.sa / docpass123`);
   console.log(`  Login (patient):   faisal@nutricare.sa / password123\n`);
 });
