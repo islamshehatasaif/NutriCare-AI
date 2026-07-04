@@ -95,4 +95,38 @@ function screenMeal(foods, patient, portionGrams = 100) {
   };
 }
 
-module.exports = { buildProfile, screenFood, screenMeal };
+/**
+ * Nationality → cuisine tags. Culturally familiar foods improve adherence, so
+ * food lists and recommendations are tailored to the patient's food culture.
+ * Only cuisines the food DB actually tags are mapped; anything else falls back
+ * to the untagged global list (honest — no pretend coverage).
+ */
+const CUISINE_BY_NATIONALITY = {
+  saudi: ['gulf'], emirati: ['gulf'], kuwaiti: ['gulf'], qatari: ['gulf'],
+  bahraini: ['gulf'], omani: ['gulf'], yemeni: ['gulf'],
+  egyptian: ['egypt'], sudanese: ['egypt'],
+};
+
+function cuisineTags(nationality) {
+  return CUISINE_BY_NATIONALITY[String(nationality || '').trim().toLowerCase()] || [];
+}
+
+function isCulturalMatch(food, nationality) {
+  const tags = cuisineTags(nationality);
+  return tags.length > 0 && (food.tags || []).some(t => tags.includes(t));
+}
+
+/**
+ * Culturally familiar foods that ALSO pass the patient's restriction filter —
+ * the hard gate always wins over cultural preference.
+ */
+function culturalPicks(foods, patient, limit = 4) {
+  if (!cuisineTags(patient.nationality).length) return [];
+  const profile = buildProfile(patient);
+  return foods
+    .filter(f => isCulturalMatch(f, patient.nationality))
+    .filter(f => screenFood(f, profile).verdict === 'allow')
+    .slice(0, limit);
+}
+
+module.exports = { buildProfile, screenFood, screenMeal, cuisineTags, isCulturalMatch, culturalPicks };

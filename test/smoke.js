@@ -102,6 +102,15 @@ async function j(p, opts = {}, token) {
 
     const modules = await j('/disease-modules');
     ok('4 disease modules present', Object.keys(modules.data).length === 4);
+
+    // Nationality-aware food plan: Egyptian patient sees egypt-tagged foods
+    // flagged cultural and sorted first; the restriction gate still applies.
+    const nat = await j('/foods?patientId=patient-2&limit=60', {}, tok);
+    const cultural = nat.data.foods.filter(f => f.cultural);
+    ok('nationality flags culturally familiar foods', cultural.length > 0 && cultural.every(f => (f.tags || []).includes('egypt')));
+    ok('culturally familiar foods sorted first', nat.data.foods[0].cultural === true);
+    const asmt2 = await j('/patients/patient-2', {}, tok);
+    ok('recommendations include cultural food picks', asmt2.data.assessment.recommendations.some(r => r.includes('Culturally familiar')));
   } catch (e) {
     fail++; console.error('  ✗ exception:', e.message);
   }

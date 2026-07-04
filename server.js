@@ -21,7 +21,7 @@ const { db, audit } = require('./src/db');
 const { FOODS } = require('./src/data/foods');
 const { DISEASE_MODULES, ckdStageFromEgfr } = require('./src/data/diseaseModules');
 const clinical = require('./src/rules/clinical');
-const { buildProfile, screenFood, screenMeal } = require('./src/rules/restrictionFilter');
+const { buildProfile, screenFood, screenMeal, isCulturalMatch, culturalPicks } = require('./src/rules/restrictionFilter');
 const { scanFood } = require('./src/rules/foodVision');
 const { buildNote } = require('./src/rules/adime');
 const { computeAdherence } = require('./src/rules/adherence');
@@ -78,6 +78,9 @@ function assess(p) {
   const targets = clinical.nutrientTargets(p);
   const profile = buildProfile(p);
   const recommendations = clinical.personalizedRecommendations(p);
+  // Culturally familiar foods (by nationality) that pass the restriction gate
+  const picks = culturalPicks(FOODS, p);
+  if (picks.length) recommendations.push(`Culturally familiar options (${p.nationality}) that pass the restriction filter: ${picks.map(f => f.name).join(', ')}.`);
   return { risk, targets, restrictionProfile: profile, recommendations };
 }
 
@@ -464,12 +467,15 @@ app.get('/api/foods', (req, res) => {
   let list = FOODS;
   if (q) list = list.filter(f => f.name.toLowerCase().includes(q) || (f.nameAr || '').includes(req.query.search));
   if (cat) list = list.filter(f => f.category === cat);
-  // If patientId given, screen each food against that patient's restriction profile
+  // If patientId given, screen each food against that patient's restriction
+  // profile, and surface culturally familiar foods (by nationality) first —
+  // familiarity drives adherence, but the hard gate still decides the verdict.
   if (req.query.patientId) {
     const p = enrich(getPatientRow(req.query.patientId));
     if (p) {
       const profile = buildProfile(p);
-      list = list.map(f => ({ ...f, screen: screenFood(f, profile, +req.query.grams || 100) }));
+      list = list.map(f => ({ ...f, screen: screenFood(f, profile, +req.query.grams || 100), cultural: isCulturalMatch(f, p.nationality) }));
+      list = [...list].sort((a, b) => (b.cultural === true) - (a.cultural === true));
     }
   }
   res.json({ count: list.length, foods: list.slice(0, +req.query.limit || 200) });

@@ -321,7 +321,7 @@
       const d=await api('/foods?limit=12&patientId='+PID+'&search='+encodeURIComponent(q));
       drop.innerHTML = d.foods.map(f=>{ const s=f.screen||{verdict:'allow'}; const vc=s.verdict==='avoid'?'v-avoid':s.verdict==='caution'?'v-caution':'v-allow';
         return `<div class="dropitem" data-name="${esc(f.name)}" data-kcal="${f.kcal}">
-          <b>${esc(NC.getLang()==='ar'?(f.nameAr||f.name):f.name)}</b>
+          <b>${esc(NC.getLang()==='ar'?(f.nameAr||f.name):f.name)}</b>${f.cultural?` <span title="${t('familiarFood')}" style="font-size:11px">⭐</span>`:''}
           <span class="muted" style="font-size:12px">${f.kcal} kcal/100g</span>
           <span class="${vc}" style="font-size:11px;margin-inline-start:auto">${s.verdict.toUpperCase()}</span></div>`; }).join('')
         || `<div class="dropitem muted">${t('noData')}</div>`;

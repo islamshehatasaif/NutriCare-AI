@@ -253,7 +253,7 @@
     });
     document.getElementById('addPatientBtn').onclick = () => patientModal(null);
     document.getElementById('pExport').onclick = () => NC.exportCSV('patients.csv', filteredPatients().map(p => ({
-      Name: p.name, Code: p.patientCode, Age: p.ageDisplay, Gender: p.gender, BMI: p.bmi,
+      Name: p.name, Code: p.patientCode, Age: p.ageDisplay, Gender: p.gender, Nationality: p.nationality, BMI: p.bmi,
       Module: p.diseaseModule, Diagnosis: p.diagnosis, RiskScore: p.assessment.risk.score,
       RiskTier: p.assessment.risk.tier.label, Adherence: p.adherence,
     })));
@@ -316,6 +316,10 @@
         <div class="field grow"><label data-t="name">Name *</label><input id="np_name" value="${esc(p?.name||'')}" ${isEdit?'disabled':''}/><div class="err" id="e_name"></div></div>
         <div class="field grow"><label data-t="dob">Date of birth *</label><input type="date" id="np_dob" value="${esc(p?.birthday||'')}" ${isEdit?'disabled':''}/><div class="err" id="e_dob"></div></div>
         <div class="field"><label>Gender</label><select id="np_gender"><option value="male" ${p?.gender==='male'?'selected':''}>male</option><option value="female" ${p?.gender==='female'?'selected':''}>female</option></select></div>
+        <div class="field grow"><label data-t="nationality">Nationality</label>
+          <input id="np_nat" list="natList" value="${esc(p?.nationality||'')}" placeholder="Saudi"/>
+          <datalist id="natList">${['Saudi','Egyptian','Emirati','Kuwaiti','Qatari','Bahraini','Omani','Yemeni','Sudanese','Jordanian','Lebanese','Syrian','Other'].map(x=>`<option value="${x}">`).join('')}</datalist>
+          <div class="muted" style="font-size:11px;margin-top:3px" data-t="nationalityHint">Tailors food suggestions to the patient’s cuisine</div></div>
       </div>
       <div class="row">
         <div class="field grow"><label data-t="height">Height (cm)</label><input type="number" id="np_h" value="${p?.heightCm??''}"/></div>
@@ -373,7 +377,7 @@
       if (!isEdit && !dob) { m.body.querySelector('#e_dob').textContent = t('required'); bad = true; }
       if (bad) { NC.toast(t('fixErrors'), 'error'); return; }
       const q = (id) => m.body.querySelector(id).value;
-      const body = { gender: q('#np_gender'), heightCm: q('#np_h'),
+      const body = { gender: q('#np_gender'), nationality: q('#np_nat').trim() || null, heightCm: q('#np_h'),
         weightKg: q('#np_w'), diseaseModule: q('#np_mod') || null,
         diagnosis: q('#np_dx'), medications: q('#np_meds'),
         weightLossPct: q('#np_wl'), intakePctOfNeeds: q('#np_in'),
@@ -448,7 +452,7 @@
           <div style="font-size:12px" class="muted">NRS-2002: <b>${r.nrs2002.score}</b> · GLIM: <b>${r.glim.diagnosed?'met':'not met'}</b> · ${t('confidence')}: ${Math.round(r.confidence*100)}%</div>
         </div>
         <div class="card grow" style="min-width:300px">
-          <h3>${esc(p.name)} <span class="muted" style="font-weight:400">${esc(p.ageDisplay||'')} · ${esc(p.gender||'')}</span></h3>
+          <h3>${esc(p.name)} <span class="muted" style="font-weight:400">${esc(p.ageDisplay||'')} · ${esc(p.gender||'')}${p.nationality?' · '+esc(p.nationality):''}</span></h3>
           <p class="muted">${esc(p.diagnosis||'')}</p>
           <div class="row">
             <div class="chip">BMI ${p.bmi||'-'}</div><div class="chip">${esc(p.diseaseModule||'-')}</div>
@@ -553,7 +557,7 @@
     document.getElementById('editP').onclick = () => patientModal(p);
     document.getElementById('report').onclick = () => printReport(id);
     document.getElementById('pExportCsv').onclick = () => NC.exportCSV(`${p.name.replace(/\s/g,'_')}.csv`, [{
-      Name:p.name, Code:p.patientCode, Age:p.ageDisplay, Gender:p.gender, BMI:p.bmi, Module:p.diseaseModule,
+      Name:p.name, Code:p.patientCode, Age:p.ageDisplay, Gender:p.gender, Nationality:p.nationality, BMI:p.bmi, Module:p.diseaseModule,
       Diagnosis:p.diagnosis, RiskScore:r.score, RiskTier:r.tier.label, 'NRS-2002':r.nrs2002.score,
       GLIM:r.glim.diagnosed?'met':'not met', Energy_kcal:tg.energyKcal, Protein_g:tg.proteinG, Sodium_mg:tg.sodiumMg, Adherence:p.adherence }]);
     document.getElementById('genNote').onclick = (e) => NC.withLoading(e.target, async () => {
@@ -712,7 +716,7 @@
       const d = await api('/foods?limit=60&search='+encodeURIComponent(q)+(pid?'&patientId='+pid:''));
       document.getElementById('foodList').innerHTML = `<table><thead><tr><th data-t="name">Food</th><th>kcal</th><th>Na</th><th>K</th><th>P</th><th>SatFat</th>${pid?`<th data-t="verdict">Verdict</th>`:''}</tr></thead><tbody>
         ${d.foods.map(f=>{const s=f.screen; const vc=s?(s.verdict==='avoid'?'v-avoid':s.verdict==='caution'?'v-caution':'v-allow'):'';
-          return `<tr><td><b>${esc(f.name)}</b><div class="muted" style="font-size:12px">${esc(f.nameAr||'')} · ${esc(f.category)}</div></td>
+          return `<tr><td><b>${esc(f.name)}</b>${f.cultural?` <span title="${t('familiarFood')}" style="font-size:11px">⭐</span>`:''}<div class="muted" style="font-size:12px">${esc(f.nameAr||'')} · ${esc(f.category)}</div></td>
           <td>${f.kcal}</td><td>${f.sodium}</td><td>${f.potassium}</td><td>${f.phosphorus}</td><td>${f.satFat}g</td>
           ${pid?`<td class="${vc}"><b>${s.verdict.toUpperCase()}</b>${s.violations[0]?`<div class="muted" style="font-size:11px">${esc(s.violations[0].rule)}</div>`:''}</td>`:''}</tr>`;}).join('')}
       </tbody></table>`;
@@ -752,7 +756,7 @@
       table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #eee;text-align:left}
       .badge{padding:3px 10px;border-radius:99px;background:#0d948822;color:#0d9488;font-weight:700}</style></head><body>
       <h1>NutriCare AI — Clinical Nutrition Report</h1>
-      <p><b>${esc(p.name)}</b> · ${esc(p.patientCode||'')} · ${esc(p.ageDisplay||'')} · ${esc(p.gender||'')}<br/>${esc(p.diagnosis||'')}</p>
+      <p><b>${esc(p.name)}</b> · ${esc(p.patientCode||'')} · ${esc(p.ageDisplay||'')} · ${esc(p.gender||'')}${p.nationality?' · '+esc(p.nationality):''}<br/>${esc(p.diagnosis||'')}</p>
       <div class="box"><h3>Executive Summary</h3>Malnutrition risk <span class="badge">${r.score}/100 · ${r.tier.label}</span> — ${esc(r.explanation)}</div>
       <div class="box"><h3>Anthropometrics</h3>Weight ${p.weightKg} kg · Height ${p.heightCm} cm · BMI ${p.bmi}</div>
       <div class="box"><h3>Nutrition Targets</h3><table>
